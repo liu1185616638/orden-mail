@@ -92,6 +92,9 @@
   --card-bg: rgba(255, 255, 255, 0.96);
   --card-subtle: rgba(244, 246, 250, 0.86);
   --flyout-bg: rgba(252, 253, 255, 0.92);
+  /* 弹窗与写信窗口 100% 不透明实体底色 */
+  --modal-bg: #ffffff;
+  --modal-subtle-bg: #f4f6fa;
   /* Windows 10 无 DWM 模糊时用于承托层次的不透明实底基色 */
   --win10-base: #edf1f7;
 }
@@ -136,6 +139,8 @@
   --card-bg: rgba(36, 41, 52, 0.94);
   --card-subtle: rgba(44, 50, 63, 0.72);
   --flyout-bg: rgba(32, 37, 48, 0.94);
+  --modal-bg: #1f2430;
+  --modal-subtle-bg: #262c3a;
   --win10-base: #161922;
 }
 
@@ -149,6 +154,7 @@
   --shell-bg: rgba(246, 241, 232, 0.82); --sidebar-bg: rgba(239, 232, 220, 0.55);
   --list-bg: rgba(252, 249, 243, 0.70); --reader-bg: rgba(255, 253, 249, 0.95);
   --card-bg: #fffdf9; --card-subtle: rgba(244, 238, 228, 0.88); --flyout-bg: rgba(253, 250, 244, 0.94);
+  --modal-bg: #fffdf9; --modal-subtle-bg: #f4eee4;
   --win10-base: #f4eee4;
 }
 :root[data-theme="dark"][data-style="paper"] {
@@ -159,6 +165,7 @@
   --shell-bg: rgba(31, 27, 24, 0.84); --sidebar-bg: rgba(26, 22, 19, 0.48);
   --list-bg: rgba(37, 32, 28, 0.62); --reader-bg: rgba(41, 36, 32, 0.94);
   --card-bg: rgba(48, 42, 37, 0.95); --card-subtle: rgba(56, 49, 43, 0.76); --flyout-bg: rgba(42, 37, 33, 0.95);
+  --modal-bg: #292420; --modal-subtle-bg: #332d28;
   --win10-base: #1e1a17;
 }
 
@@ -171,6 +178,7 @@
   --shell-bg: rgba(235, 244, 240, 0.78); --sidebar-bg: rgba(226, 238, 233, 0.48);
   --list-bg: rgba(251, 254, 253, 0.62); --reader-bg: rgba(255, 255, 255, 0.93);
   --card-bg: rgba(255, 255, 255, 0.96); --card-subtle: rgba(239, 246, 243, 0.86); --flyout-bg: rgba(248, 253, 251, 0.94);
+  --modal-bg: #ffffff; --modal-subtle-bg: #eff6f3;
   --win10-base: #eaf3ef;
 }
 :root[data-theme="dark"][data-style="sage"] {
@@ -180,6 +188,7 @@
   --shell-bg: rgba(20, 29, 27, 0.82); --sidebar-bg: rgba(15, 23, 21, 0.44);
   --list-bg: rgba(25, 36, 33, 0.58); --reader-bg: rgba(29, 40, 37, 0.92);
   --card-bg: rgba(34, 47, 43, 0.94); --card-subtle: rgba(41, 56, 52, 0.72); --flyout-bg: rgba(28, 39, 36, 0.95);
+  --modal-bg: #1d2825; --modal-subtle-bg: #25332f;
   --win10-base: #131c1a;
 }
 
@@ -193,6 +202,7 @@
   --shell-bg: rgba(244, 244, 246, 0.84); --sidebar-bg: rgba(235, 235, 238, 0.56);
   --list-bg: rgba(250, 250, 251, 0.74); --reader-bg: rgba(255, 255, 255, 0.96);
   --card-bg: #ffffff; --card-subtle: #f4f4f6; --flyout-bg: rgba(252, 252, 253, 0.95);
+  --modal-bg: #ffffff; --modal-subtle-bg: #f4f4f6;
   --win10-base: #f2f2f5;
 }
 :root[data-theme="dark"][data-style="graphite"] {
@@ -202,6 +212,7 @@
   --shell-bg: rgba(20, 20, 23, 0.86); --sidebar-bg: rgba(14, 14, 17, 0.56);
   --list-bg: rgba(24, 24, 28, 0.70); --reader-bg: rgba(28, 28, 32, 0.95);
   --card-bg: rgba(34, 34, 39, 0.96); --card-subtle: rgba(42, 42, 48, 0.78); --flyout-bg: rgba(28, 28, 32, 0.95);
+  --modal-bg: #1c1c20; --modal-subtle-bg: #25252b;
   --win10-base: #141417;
 }
 
@@ -214,6 +225,7 @@
   --shell-bg: rgba(246, 239, 242, 0.80); --sidebar-bg: rgba(238, 228, 232, 0.50);
   --list-bg: rgba(253, 250, 251, 0.64); --reader-bg: rgba(255, 254, 254, 0.95);
   --card-bg: #fffdfe; --card-subtle: rgba(245, 238, 241, 0.88); --flyout-bg: rgba(253, 249, 251, 0.94);
+  --modal-bg: #fffdfe; --modal-subtle-bg: #f5eef1;
   --win10-base: #f5edf0;
 }
 :root[data-theme="dark"][data-style="rose"] {
@@ -223,6 +235,7 @@
   --shell-bg: rgba(30, 23, 26, 0.84); --sidebar-bg: rgba(24, 18, 21, 0.46);
   --list-bg: rgba(37, 29, 32, 0.62); --reader-bg: rgba(41, 33, 36, 0.93);
   --card-bg: rgba(48, 38, 42, 0.95); --card-subtle: rgba(56, 45, 50, 0.75); --flyout-bg: rgba(41, 33, 36, 0.95);
+  --modal-bg: #292124; --modal-subtle-bg: #33292d;
   --win10-base: #1c1518;
 }
 
@@ -548,5 +561,6 @@ kbd {
 .support-pane { width: var(--support-w); flex-shrink: 0; padding: var(--space-150) var(--space-150) var(--space-150) 0; display: flex; flex-direction: column; gap: var(--space-150); min-height: 0; overflow-y: auto; }
 .support-pane.drawer { position: absolute; top: 0; right: 0; bottom: 0; padding: var(--space-150); background: var(--flyout-bg); backdrop-filter: blur(24px); border-left: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); z-index: 28; }
 .flyout { background: var(--flyout-bg); backdrop-filter: blur(24px); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); }
+.modal-surface { background: var(--modal-bg); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); }
 .card-surface { background: var(--reader-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); }
 .sub-card { background: var(--card-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); }

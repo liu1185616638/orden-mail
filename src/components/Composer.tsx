@@ -182,7 +182,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const windowContent = (
     <div
-      className="flyout flex flex-col overflow-hidden"
+      className="modal-surface flex flex-col overflow-hidden"
       style={
         minimized
           ? {
@@ -192,20 +192,21 @@ export const Composer: React.FC<ComposerProps> = ({
               width: 320,
               height: 40,
               borderRadius: "var(--radius-card)",
+              background: "var(--modal-bg)",
               zIndex: 60
             }
           : {
               width: maximized ? "min(980px, 94vw)" : "min(720px, 88vw)",
               height: maximized ? "min(740px, 88vh)" : "min(560px, 80vh)",
               borderRadius: "var(--radius-card)",
-              background: "var(--reader-bg)"
+              background: "var(--modal-bg)"
             }
       }
       onClick={(e) => e.stopPropagation()}
     >
       <div
         className="flex items-center justify-between px-4 cursor-pointer shrink-0"
-        style={{ height: 42, background: "var(--hover-bg)", borderBottom: "1px solid var(--hairline)" }}
+        style={{ height: 42, background: "var(--modal-subtle-bg)", borderBottom: "1px solid var(--hairline)" }}
         onClick={() => minimized && setMinimized(false)}
       >
         <span className="font-semibold text-[13px] truncate">{subject || "撰写新邮件"}</span>
@@ -298,7 +299,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
           <div
             className="flex items-center justify-between gap-2 px-3 py-2 shrink-0"
-            style={{ borderTop: "1px solid var(--hairline)", background: "var(--card-subtle)" }}
+            style={{ borderTop: "1px solid var(--hairline)", background: "var(--modal-subtle-bg)" }}
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <button className="icon-btn" title="添加附件" onClick={pickAttachment}>
@@ -308,7 +309,7 @@ export const Composer: React.FC<ComposerProps> = ({
               {/* 个人签名快捷切换与管理入口 */}
               <div
                 className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[12px] max-w-[240px]"
-                style={{ background: "var(--card-bg)", border: "1px solid var(--hairline-strong)" }}
+                style={{ background: "var(--modal-bg)", border: "1px solid var(--hairline-strong)" }}
               >
                 <PenLine size={12} style={{ color: "var(--text-tertiary)" }} className="shrink-0" />
                 <select
@@ -375,7 +376,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 </button>
                 {schedOpen && (
                   <div
-                    className="flyout flex flex-col gap-1 p-1.5"
+                    className="modal-surface flex flex-col gap-1 p-1.5"
                     style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 224, borderRadius: "var(--radius-item)", zIndex: 70 }}
                   >
                     <button className="nav-item" style={{ height: 32 }} onClick={() => schedulePreset(0, 18)}>今天傍晚 18:00</button>

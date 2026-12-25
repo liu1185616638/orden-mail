@@ -202,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.5");
+  const [appVersion, setAppVersion] = useState("0.1.6");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -795,10 +795,11 @@ export const App: React.FC = () => {
     });
   };
 
-  // 全局键盘快捷键（Ctrl+K、J/K、C、S、E、U、/、Esc）
+  // 全局键盘快捷键（仅无修饰键且无弹窗/非输入状态下触发单键，绝不抢占 Ctrl+C 等系统常用快捷键）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
         return;
@@ -809,12 +810,23 @@ export const App: React.FC = () => {
         setUpdateModalOpen(false);
         return;
       }
-      const tag = (document.activeElement?.tagName || "").toLowerCase();
-      if (["input", "textarea", "select"].includes(tag)) return;
+      // 携带 Ctrl / Meta / Alt 修饰键时一律放行给系统（保障 Ctrl+C / Ctrl+V / Ctrl+A / Ctrl+F 等原生行为）
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // 有弹窗打开时不触发背后主界面的单字母快捷键
+      if (composerOpen || settingsOpen || paletteOpen || updateModalOpen || aggModalState.open) return;
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = (activeEl?.tagName || "").toLowerCase();
+      if (["input", "textarea", "select"].includes(tag) || activeEl?.isContentEditable) return;
+
       const k = e.key.toLowerCase();
-      if (k === "c") { setComposerInit(null); setComposerOpen(true); }
-      else if (k === "/") { e.preventDefault(); searchInputRef.current?.focus(); }
-      else if (k === "j" && displayItems.length) {
+      if (k === "c") {
+        setComposerInit(selectedAccount !== "all" ? { accountId: selectedAccount } : null);
+        setComposerOpen(true);
+      } else if (k === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (k === "j" && displayItems.length) {
         const idx = displayItems.findIndex((x) => x.primary.id === activeThread?.primary.id);
         const next = displayItems[Math.min(displayItems.length - 1, idx + 1)].primary;
         setSelectedEmailId(next.id);
@@ -834,7 +846,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [displayItems, activeThread]);
+  }, [displayItems, activeThread, composerOpen, settingsOpen, paletteOpen, updateModalOpen, aggModalState.open, selectedAccount]);
 
   // 拖拽调整中栏列表宽度（严格对齐 4px 网格）
   const startResize = (e: React.MouseEvent) => {
@@ -1184,7 +1196,6 @@ export const App: React.FC = () => {
               </div>
             ) : (
               displayItems.map(({ key, matchedRule, primary, thread }) => {
-                const acc = accounts.find((a) => a.id === primary.accountId);
                 const isSel = activeThread?.key === key;
                 const anyUnread = thread.some((t) => t.isUnread);
                 const hasAttachment = thread.some((t) => t.attachments.length > 0);
@@ -1217,19 +1228,13 @@ export const App: React.FC = () => {
                     }}
                     onContextMenu={(e) => openEmailContextMenu(e, primary, matchedRule)}
                   >
-                    {/* 左侧圆形头像（聚合邮件底部呈现叠层圆弧；多账号视图附带账号色标） */}
+                    {/* 左侧圆形头像（聚合邮件底部呈现叠层圆弧，保持简洁无角标小点） */}
                     <div
                       className={`mail-avatar ${isGrouped ? "stacked" : ""}`}
                       style={{ background: avatarBg }}
                       title={matchedRule ? `按${AGG_FIELD_LABELS[matchedRule.matchField]}聚合：${matchedRule.name}` : primary.senderName}
                     >
                       {avatarText}
-                      {selectedAccount === "all" && acc && (
-                        <span
-                          className="w-2.5 h-2.5 rounded-full absolute -right-0.5 -bottom-0.5"
-                          style={{ background: acc.color, border: "2px solid var(--card-bg)" }}
-                        />
-                      )}
                     </div>
 
                     {/* 右侧严格三行紧凑信息：第 1 行(未读圆点+主标题) / 第 2 行(副标题+计数+附件) / 第 3 行(单行摘要+时间) */}
