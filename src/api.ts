@@ -91,8 +91,16 @@ export const api = {
   saveAttachmentAs: (attachmentId: string, destPath: string) =>
     call<void>("save_attachment_as", { attachmentId, destPath }),
 
-  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.8"),
+  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.9"),
   getWindowPlatform: () => call<"win11" | "win10" | "other">("get_window_platform", undefined, () => "other"),
+  startWindowDrag: () => call<void>("start_window_drag", undefined, () => undefined),
+  startWindowResize: (
+    direction: "North" | "South" | "East" | "West" | "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest"
+  ) => call<void>("start_window_resize", { direction }, () => undefined),
+  isWindowMaximized: () => call<boolean>("is_window_maximized", undefined, () => false),
+  toggleWindowMaximize: () => call<boolean>("toggle_window_maximize", undefined, () => false),
+  minimizeWindow: () => call<void>("minimize_window", undefined, () => undefined),
+  closeWindow: () => call<void>("close_window", undefined, () => undefined),
   checkForUpdates: () => call<UpdateCheckResult>("check_for_updates"),
   downloadUpdate: (url: string, filename: string, expectedSha256?: string | null) =>
     call<UpdateDownloadResult>("download_update", {

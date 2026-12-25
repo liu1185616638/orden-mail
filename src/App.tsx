@@ -202,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.8");
+  const [appVersion, setAppVersion] = useState("0.1.9");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -239,7 +239,8 @@ export const App: React.FC = () => {
     api.getWindowPlatform().then(setWinPlatform).catch(() => {});
     const win = getCurrentWindow();
     const syncMaximized = () => {
-      win.isMaximized().then(setIsMaximized).catch(() => {});
+      // 直读操作系统真实 IsZoomed 状态，确保 Win10/Win11 圆角与缩放热区状态零漂移
+      api.isWindowMaximized().then(setIsMaximized).catch(() => {});
     };
     syncMaximized();
     let unlisten: (() => void) | undefined;
@@ -869,15 +870,50 @@ export const App: React.FC = () => {
     window.addEventListener("blur", onUp);
   };
 
-  // Win10 非最大化模式下从可见圆角边框发起原生硬件级边缘/四角拖拽缩放
+  // 标题栏鼠标按下：非交互区单击启动原生 Win32 拖拽（最大化态拖动超过阈值自动还原），双击切换最大化/还原
+  const handleTitlebarMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+    if (!isTauri || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, textarea, select, a, [role='button'], [data-no-drag]")) {
+      return;
+    }
+    e.preventDefault();
+    if (e.detail === 2) {
+      api.toggleWindowMaximize().then(setIsMaximized).catch(() => {});
+      return;
+    }
+    if (!isMaximized) {
+      api.startWindowDrag().catch(() => {});
+      return;
+    }
+    // 最大化状态下等待超过 5px 位移后再还原并跟手拖动，避免影响双击标题栏还原
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const cleanup = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", cleanup);
+      window.removeEventListener("blur", cleanup);
+    };
+    const onMove = (ev: MouseEvent) => {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) >= 5) {
+        cleanup();
+        api.startWindowDrag().catch(() => {});
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", cleanup);
+    window.addEventListener("blur", cleanup);
+  };
+
+  // Win10 非最大化模式下从可见圆角边框发起原生 Win32 8 方向缩放
   const beginWin10Resize =
     (dir: "North" | "South" | "East" | "West" | "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest") =>
     (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    appWindow?.startResizeDragging(dir).catch(() => {});
-  };
+      if (!isTauri || e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      api.startWindowResize(dir).catch(() => {});
+    };
 
   const activeAccountObj = selectedAccount === "all" ? null : accounts.find((a) => a.id === selectedAccount) ?? null;
   const folderTitle = activeTag
@@ -885,9 +921,9 @@ export const App: React.FC = () => {
     : FOLDERS.find((f) => f.id === folder)?.label ?? "收件箱";
   const enabledAggRuleCount = settings.aggregationRules.filter((r) => r.enabled).length;
   const showSupportPane = sizeClass === "xl" || supportOpen;
-  const appWindow = isTauri ? getCurrentWindow() : null;
 
   return (
+    <>
     <div
       ref={shellRef}
       className="app-shell"
@@ -911,8 +947,8 @@ export const App: React.FC = () => {
       )}
 
       {/* ==================== 40px 融合式无边框标题栏 ==================== */}
-      {/* 使用 data-tauri-drag-region="deep" 让标题栏内所有非按钮/输入区域均可流畅拖拽与双击最大化 */}
-      <header className="titlebar" data-tauri-drag-region="deep">
+      {/* 移除 data-tauri-drag-region 避免触发 tao 内部拖拽锁死，改由原生 Win32 WM_SYSCOMMAND 统一接管 */}
+      <header className="titlebar" onMouseDown={handleTitlebarMouseDown}>
         <div className="flex items-center gap-2 min-w-0">
           <button
             className="icon-btn"
@@ -996,13 +1032,17 @@ export const App: React.FC = () => {
             </button>
           </div>
           <div className="flex h-full">
-            <button className="win-btn" title="最小化" onClick={() => appWindow?.minimize()}>
+            <button className="win-btn" title="最小化" onClick={() => void api.minimizeWindow()}>
               <Minus size={13} />
             </button>
-            <button className="win-btn" title="最大化 / 还原" onClick={() => appWindow?.toggleMaximize()}>
+            <button
+              className="win-btn"
+              title={isMaximized ? "向下还原" : "最大化"}
+              onClick={() => void api.toggleWindowMaximize().then(setIsMaximized)}
+            >
               <Square size={11} />
             </button>
-            <button className="win-btn close" title="关闭（依据设置最小化到托盘）" onClick={() => appWindow?.close()}>
+            <button className="win-btn close" title="关闭（依据设置最小化到托盘）" onClick={() => void api.closeWindow()}>
               <X size={13} />
             </button>
           </div>
@@ -1716,20 +1756,6 @@ export const App: React.FC = () => {
         onToast={(msg) => showToast(msg)}
       />
 
-      {/* Win10 非最大化模式下的可视化边缘与四角拖拽缩放热区（贴合圆角窗口实际可见边缘） */}
-      {isTauri && winPlatform === "win10" && !isMaximized && (
-        <>
-          <div style={{ position: "absolute", top: 0, left: 10, right: 10, height: 4, cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("North")} />
-          <div style={{ position: "absolute", bottom: 0, left: 10, right: 10, height: 5, cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("South")} />
-          <div style={{ position: "absolute", left: 0, top: 10, bottom: 10, width: 5, cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("West")} />
-          <div style={{ position: "absolute", right: 0, top: 10, bottom: 10, width: 5, cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("East")} />
-          <div style={{ position: "absolute", top: 0, left: 0, width: 10, height: 10, cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthWest")} />
-          <div style={{ position: "absolute", top: 0, right: 0, width: 10, height: 10, cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthEast")} />
-          <div style={{ position: "absolute", bottom: 0, left: 0, width: 10, height: 10, cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthWest")} />
-          <div style={{ position: "absolute", bottom: 0, right: 0, width: 10, height: 10, cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthEast")} />
-        </>
-      )}
-
       {toast && (
         <div
           className="fixed left-1/2 -translate-x-1/2 bottom-5 flex items-center gap-3 px-4 py-2 rounded-lg text-[12px]"
@@ -1757,5 +1783,21 @@ export const App: React.FC = () => {
         </div>
       )}
     </div>
+
+    {/* Win10 非最大化模式下跨骑在 14px 处可见圆角边框线上的 8 方向缩放热区；
+        使用极微非零透明度 rgba(0,0,0,0.002) 防止 Win10 透明 WebView2 鼠标穿透 */}
+    {isTauri && winPlatform === "win10" && !isMaximized && (
+      <>
+        <div style={{ position: "absolute", top: 9, left: 22, right: 22, height: 8, background: "rgba(0,0,0,0.002)", cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("North")} />
+        <div style={{ position: "absolute", bottom: 8, left: 22, right: 22, height: 10, background: "rgba(0,0,0,0.002)", cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("South")} />
+        <div style={{ position: "absolute", left: 8, top: 22, bottom: 22, width: 10, background: "rgba(0,0,0,0.002)", cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("West")} />
+        <div style={{ position: "absolute", right: 8, top: 22, bottom: 22, width: 10, background: "rgba(0,0,0,0.002)", cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("East")} />
+        <div style={{ position: "absolute", top: 8, left: 8, width: 14, height: 14, background: "rgba(0,0,0,0.002)", cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthWest")} />
+        <div style={{ position: "absolute", top: 8, right: 8, width: 14, height: 14, background: "rgba(0,0,0,0.002)", cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthEast")} />
+        <div style={{ position: "absolute", bottom: 8, left: 8, width: 14, height: 14, background: "rgba(0,0,0,0.002)", cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthWest")} />
+        <div style={{ position: "absolute", bottom: 8, right: 8, width: 14, height: 14, background: "rgba(0,0,0,0.002)", cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthEast")} />
+      </>
+    )}
+    </>
   );
 };

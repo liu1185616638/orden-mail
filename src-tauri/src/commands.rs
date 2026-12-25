@@ -536,6 +536,234 @@ pub fn get_window_platform() -> String {
     }
 }
 
+/// 发起原生窗口拖动（Windows 下直走主线程 ReleaseCapture + WM_SYSCOMMAND SC_MOVE|2，
+/// 规避 tao 在 Win10 下 guard.dragging 锁死与错误 lParam 导致拖拽/缩放彻底失效的问题）
+#[tauri::command]
+pub fn start_window_drag(window: tauri::WebviewWindow) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::{POINT, RECT};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, ReleaseCapture, VK_LBUTTON, VK_RBUTTON,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetCursorPos, GetWindowRect, IsZoomed, PostMessageW, SetForegroundWindow, SetWindowPos,
+            ShowWindow, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, WM_SYSCOMMAND,
+        };
+        // SC_MOVE (0xF010) | HTCAPTION (0x0002) = 0xF012，兼容 Win10/Win11 无边框与 Aero Snap
+        const SC_MOVE_CAPTION: usize = 0xF012;
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| AppError::Protocol(format!("获取窗口句柄失败：{e}")))?
+            .0 as isize;
+        let _ = window.run_on_main_thread(move || unsafe {
+            let h = hwnd as *mut std::ffi::c_void;
+            // 若调用到达主线程时鼠标主键已松开（如快速单击/双击），则不发 SC_MOVE 防止进入键盘移动模式
+            let primary_down = ((GetAsyncKeyState(VK_LBUTTON as i32)
+                | GetAsyncKeyState(VK_RBUTTON as i32)) as u16
+                & 0x8000)
+                != 0;
+            if !primary_down {
+                return;
+            }
+            let mut pt = POINT { x: 0, y: 0 };
+            let _ = GetCursorPos(&mut pt);
+            // 若窗口当前处于最大化态，先还原并按横向比例将标题栏贴齐至鼠标下方，再无缝转入拖动
+            if IsZoomed(h) != 0 {
+                let mut max_rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                let _ = GetWindowRect(h, &mut max_rect);
+                let max_w = (max_rect.right - max_rect.left).max(1);
+                let ratio = ((pt.x - max_rect.left) as f64 / max_w as f64).clamp(0.15, 0.85);
+                let _ = ShowWindow(h, SW_RESTORE);
+                let mut rest_rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                let _ = GetWindowRect(h, &mut rest_rect);
+                let rest_w = rest_rect.right - rest_rect.left;
+                // Win10 非最大化态顶部含 14px 透明阴影画布，标题栏中心约在 34px 处；Win11 约在 20px 处
+                let title_offset = if is_windows_11() { 20 } else { 34 };
+                let new_x = pt.x - (rest_w as f64 * ratio) as i32;
+                let new_y = (pt.y - title_offset).max(max_rect.top);
+                let _ = SetWindowPos(
+                    h,
+                    std::ptr::null_mut(),
+                    new_x,
+                    new_y,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER,
+                );
+            }
+            let _ = SetForegroundWindow(h);
+            let _ = ReleaseCapture();
+            // 打包标准 MAKELPARAM(x, y) 真实屏幕坐标（支持多屏负坐标），彻底规避 tao 栈指针错误
+            let lparam =
+                ((pt.x as i16 as u16 as usize) | ((pt.y as i16 as u16 as usize) << 16)) as isize;
+            let _ = PostMessageW(h, WM_SYSCOMMAND, SC_MOVE_CAPTION, lparam);
+        });
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        window
+            .start_dragging()
+            .map_err(|e| AppError::Protocol(format!("启动窗口拖动失败：{e}")))
+    }
+}
+
+/// 发起原生 8 方向边缘/四角缩放（Windows 下直走 WM_SYSCOMMAND SC_SIZE | WMSZ_*）
+#[tauri::command]
+pub fn start_window_resize(window: tauri::WebviewWindow, direction: String) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, ReleaseCapture, VK_LBUTTON, VK_RBUTTON,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetCursorPos, IsZoomed, PostMessageW, SetForegroundWindow, WM_SYSCOMMAND,
+        };
+        // SC_SIZE (0xF000) | WMSZ_* (1..=8)
+        let sc_size: usize = match direction.as_str() {
+            "West" => 0xF001,
+            "East" => 0xF002,
+            "North" => 0xF003,
+            "NorthWest" => 0xF004,
+            "NorthEast" => 0xF005,
+            "South" => 0xF006,
+            "SouthWest" => 0xF007,
+            "SouthEast" => 0xF008,
+            _ => return Err(AppError::InvalidInput(format!("无效的缩放方向：{direction}"))),
+        };
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| AppError::Protocol(format!("获取窗口句柄失败：{e}")))?
+            .0 as isize;
+        let _ = window.run_on_main_thread(move || unsafe {
+            let h = hwnd as *mut std::ffi::c_void;
+            // 最大化态或鼠标已松开时不触发边框缩放
+            if IsZoomed(h) != 0 {
+                return;
+            }
+            let primary_down = ((GetAsyncKeyState(VK_LBUTTON as i32)
+                | GetAsyncKeyState(VK_RBUTTON as i32)) as u16
+                & 0x8000)
+                != 0;
+            if !primary_down {
+                return;
+            }
+            let mut pt = POINT { x: 0, y: 0 };
+            let _ = GetCursorPos(&mut pt);
+            let _ = SetForegroundWindow(h);
+            let _ = ReleaseCapture();
+            let lparam =
+                ((pt.x as i16 as u16 as usize) | ((pt.y as i16 as u16 as usize) << 16)) as isize;
+            let _ = PostMessageW(h, WM_SYSCOMMAND, sc_size, lparam);
+        });
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, direction);
+        Ok(())
+    }
+}
+
+/// 查询主窗口真实最大化状态（Windows 下直读 Win32 IsZoomed，避免 tao 内部状态滞后）
+#[tauri::command]
+pub fn is_window_maximized(window: tauri::WebviewWindow) -> AppResult<bool> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::IsZoomed;
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| AppError::Protocol(format!("获取窗口句柄失败：{e}")))?
+            .0 as *mut std::ffi::c_void;
+        return Ok(unsafe { IsZoomed(hwnd) != 0 });
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(window.is_maximized().unwrap_or(false))
+    }
+}
+
+/// 切换主窗口最大化 / 还原状态，并返回切换后的最新最大化状态
+#[tauri::command]
+pub fn toggle_window_maximize(window: tauri::WebviewWindow) -> AppResult<bool> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            IsZoomed, ShowWindow, SW_MAXIMIZE, SW_RESTORE,
+        };
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| AppError::Protocol(format!("获取窗口句柄失败：{e}")))?
+            .0 as isize;
+        let was_max = unsafe { IsZoomed(hwnd as *mut std::ffi::c_void) != 0 };
+        let next_max = !was_max;
+        let _ = window.run_on_main_thread(move || unsafe {
+            let h = hwnd as *mut std::ffi::c_void;
+            // 直接触发 Win32 ShowWindow，自动联动 WM_NCCALCSIZE（不遮挡任务栏）与 WM_SIZE 同步
+            let _ = ShowWindow(h, if next_max { SW_MAXIMIZE } else { SW_RESTORE });
+        });
+        return Ok(next_max);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let was_max = window.is_maximized().unwrap_or(false);
+        if was_max {
+            window
+                .unmaximize()
+                .map_err(|e| AppError::Protocol(format!("还原窗口失败：{e}")))?;
+            Ok(false)
+        } else {
+            window
+                .maximize()
+                .map_err(|e| AppError::Protocol(format!("最大化窗口失败：{e}")))?;
+            Ok(true)
+        }
+    }
+}
+
+/// 最小化主窗口至任务栏
+#[tauri::command]
+pub fn minimize_window(window: tauri::WebviewWindow) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MINIMIZE};
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| AppError::Protocol(format!("获取窗口句柄失败：{e}")))?
+            .0 as isize;
+        let _ = window.run_on_main_thread(move || unsafe {
+            let _ = ShowWindow(hwnd as *mut std::ffi::c_void, SW_MINIMIZE);
+        });
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        window
+            .minimize()
+            .map_err(|e| AppError::Protocol(format!("最小化窗口失败：{e}")))
+    }
+}
+
+/// 触发主窗口关闭请求（受设置中「关闭最小化到托盘」策略控制）
+#[tauri::command]
+pub fn close_window(window: tauri::WebviewWindow) -> AppResult<()> {
+    window
+        .close()
+        .map_err(|e| AppError::Protocol(format!("关闭窗口失败：{e}")))
+}
+
 /// 从 GitHub Releases 检查是否存在更新版本
 #[tauri::command]
 pub async fn check_for_updates() -> AppResult<UpdateCheckResult> {
@@ -745,5 +973,16 @@ mod tests {
     fn detects_real_windows_build_number() {
         let build = windows_build_number();
         assert!(build >= 10240, "Windows 10/11 Build 号应不低于 10240，实际为 {build}");
+    }
+
+    #[test]
+    fn packs_negative_multi_monitor_lparam_coords() {
+        let pack = |x: i32, y: i32| -> isize {
+            ((x as i16 as u16 as usize) | ((y as i16 as u16 as usize) << 16)) as isize
+        };
+        let lp = pack(-320, 480);
+        let unpacked_x = (lp as usize & 0xFFFF) as u16 as i16;
+        let unpacked_y = ((lp as usize >> 16) & 0xFFFF) as u16 as i16;
+        assert_eq!((unpacked_x, unpacked_y), (-320, 480));
     }
 }
