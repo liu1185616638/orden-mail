@@ -67,9 +67,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          # GitHub Release 资产名不支持中文字符，复制为英文前缀文件名后再上传
+          $stageDir = Join-Path $env:RUNNER_TEMP "release-assets"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
           $files = @()
-          $files += Get-ChildItem -Path "src-tauri/target/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
-          $files += Get-ChildItem -Path "src-tauri/target/release/bundle/msi/*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          foreach ($pattern in @("src-tauri/target/release/bundle/nsis/*.exe", "src-tauri/target/release/bundle/msi/*.msi")) {
+            foreach ($f in (Get-ChildItem -Path $pattern -ErrorAction SilentlyContinue)) {
+              $safeName = $f.Name -replace '^[^\x20-\x7E]+', 'OrdenMail'
+              $dest = Join-Path $stageDir $safeName
+              Copy-Item $f.FullName $dest -Force
+              $files += $dest
+            }
+          }
           if ($files.Count -eq 0) { throw "未找到任何 Windows 安装包产物" }
 
           # 若对应 tag 的 Release 已存在则覆盖上传，否则自动创建
