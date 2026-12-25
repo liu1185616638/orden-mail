@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpCircle, Bell, ExternalLink, Filter, Layers, LayoutGrid, Palette, RefreshCw, User, X } from "lucide-react";
+import { ArrowUpCircle, Bell, ExternalLink, Filter, Layers, LayoutGrid, Palette, PenLine, RefreshCw, User, X } from "lucide-react";
 import { api } from "../api";
 import {
   PROVIDER_PRESETS,
@@ -9,7 +9,9 @@ import {
   type AggregationField,
   type AggregationRule,
   type AppSettings,
+  type EmailSignature,
   type MailRule,
+  type SignatureScope,
   type UpdateCheckResult
 } from "../types";
 import { AGG_FIELD_LABELS } from "../utils/aggregation";
@@ -39,6 +41,7 @@ interface SettingsModalProps {
 
 const TABS = [
   { id: "accounts", label: "账号与协议", icon: User },
+  { id: "signatures", label: "发信签名", icon: PenLine },
   { id: "appearance", label: "外观与多风格", icon: Palette },
   { id: "aggregation", label: "邮件聚合", icon: Layers },
   { id: "rules", label: "本地过滤规则", icon: Filter },
@@ -98,6 +101,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [aggField, setAggField] = useState<AggregationField>("body");
   const [aggKeyword, setAggKeyword] = useState("");
   const [aggMatchMode, setAggMatchMode] = useState<"any" | "all">("any");
+
+  // 多套发信人个人签名编辑表单状态
+  const [editingSigId, setEditingSigId] = useState<string | null>(null);
+  const [sigName, setSigName] = useState("");
+  const [sigContent, setSigContent] = useState("");
+  const [sigScope, setSigScope] = useState<SignatureScope>("all");
+  const [sigAccountIds, setSigAccountIds] = useState<string[]>([]);
+  const [sigEnabled, setSigEnabled] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -195,6 +206,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setAggKeyword("");
     onToast(`已添加聚合规则「${nextRule.name}」`);
   };
+
+  const resetSignatureForm = () => {
+    setEditingSigId(null);
+    setSigName("");
+    setSigContent("");
+    setSigScope("all");
+    setSigAccountIds([]);
+    setSigEnabled(true);
+  };
+
+  const startEditSignature = (sig: EmailSignature) => {
+    setEditingSigId(sig.id);
+    setSigName(sig.name);
+    setSigContent(sig.content);
+    setSigScope(sig.scope);
+    setSigAccountIds(sig.accountIds);
+    setSigEnabled(sig.enabled);
+  };
+
+  const toggleSigAccount = (id: string) => {
+    setSigAccountIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleSaveSignature = () => {
+    if (!sigName.trim()) return onToast("请填写签名名称");
+    if (!sigContent.trim()) return onToast("请填写签名内容");
+    if (sigScope === "accounts" && sigAccountIds.length === 0) {
+      return onToast("请至少选择一个适用邮箱，或切换为「全邮箱通用」");
+    }
+    const currentList = settings.signatures ?? [];
+    const nextItem: EmailSignature = {
+      id: editingSigId ?? `sig-${Date.now()}`,
+      name: sigName.trim(),
+      content: sigContent.trimEnd(),
+      scope: sigScope,
+      accountIds: sigScope === "accounts" ? sigAccountIds : [],
+      enabled: sigEnabled
+    };
+    const nextList = editingSigId
+      ? currentList.map((s) => (s.id === editingSigId ? nextItem : s))
+      : [...currentList, nextItem];
+    onUpdateSettings({ ...settings, signatures: nextList });
+    onToast(editingSigId ? `已更新签名「${nextItem.name}」` : `已新增签名「${nextItem.name}」`);
+    resetSignatureForm();
+  };
+
+  const signatures = settings.signatures ?? [];
 
   return (
     <div
@@ -337,6 +395,215 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button className="btn-secondary" disabled={testing} onClick={handleTest}>{testing ? "测试中…" : "测试连接"}</button>
                       <button className="btn-primary" style={{ height: 32 }} onClick={handleSaveAccount}>保存账号</button>
                     </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {tab === "signatures" && (
+              <>
+                <div className="sub-card p-4 flex flex-col gap-3">
+                  <div>
+                    <div className="font-semibold text-[13px]">个人签名库（{signatures.length} 套）</div>
+                    <div className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+                      可创建多套签名并设为「全邮箱通用」或「指定个别邮箱使用」；发信时优先自动带入该邮箱的专属签名，其次带入通用签名，也可在写信窗口随时切换。
+                    </div>
+                  </div>
+                  {signatures.length === 0 && (
+                    <div className="text-[12px] py-2" style={{ color: "var(--text-tertiary)" }}>
+                      暂无个人签名，请在下方新建第一套签名。
+                    </div>
+                  )}
+                  {signatures.map((sig) => {
+                    const boundAccounts = accounts.filter((a) => sig.accountIds.includes(a.id));
+                    return (
+                      <div
+                        key={sig.id}
+                        className="flex items-start justify-between gap-3 pt-3"
+                        style={{ borderTop: "1px solid var(--hairline)" }}
+                      >
+                        <div className="min-w-0 flex-1 flex flex-col gap-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[13px] font-semibold">{sig.name}</span>
+                            {sig.scope === "all" ? (
+                              <span
+                                className="text-[11px] px-2 py-0.5 rounded-full font-medium"
+                                style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
+                              >
+                                全邮箱通用
+                              </span>
+                            ) : boundAccounts.length > 0 ? (
+                              boundAccounts.map((acc) => (
+                                <span
+                                  key={acc.id}
+                                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full"
+                                  style={{ background: "var(--hover-bg)", color: "var(--text-secondary)" }}
+                                >
+                                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: acc.color }} />
+                                  {acc.name}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[11px]" style={{ color: "var(--warn)" }}>
+                                未绑定有效邮箱
+                              </span>
+                            )}
+                          </div>
+                          <pre
+                            className="text-[12px] leading-5 whitespace-pre-wrap break-words font-sans m-0 px-2.5 py-1.5 rounded-md"
+                            style={{ background: "var(--card-subtle)", color: "var(--text-secondary)" }}
+                          >
+                            {sig.content}
+                          </pre>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                          <button
+                            className={`toggle ${sig.enabled ? "on" : ""}`}
+                            title={sig.enabled ? "已开启自动附带" : "已停用自动附带（仍可写信时手动选用）"}
+                            onClick={() =>
+                              onUpdateSettings({
+                                ...settings,
+                                signatures: signatures.map((x) =>
+                                  x.id === sig.id ? { ...x, enabled: !x.enabled } : x
+                                )
+                              })
+                            }
+                          />
+                          <button
+                            className="text-[12px] px-2 py-1 rounded"
+                            style={{ color: "var(--accent-text)" }}
+                            onClick={() => startEditSignature(sig)}
+                          >
+                            编辑
+                          </button>
+                          <button
+                            className="text-[12px] px-2 py-1 rounded"
+                            style={{ color: "var(--danger)" }}
+                            onClick={() => {
+                              if (editingSigId === sig.id) resetSignatureForm();
+                              onUpdateSettings({
+                                ...settings,
+                                signatures: signatures.filter((x) => x.id !== sig.id)
+                              });
+                              onToast(`已删除签名「${sig.name}」`);
+                            }}
+                          >
+                            删除
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="sub-card p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <div className="font-semibold text-[13px]">
+                      {editingSigId ? "编辑个人签名" : "新建个人签名"}
+                    </div>
+                    {editingSigId && (
+                      <button
+                        className="text-[12px]"
+                        style={{ color: "var(--text-tertiary)" }}
+                        onClick={resetSignatureForm}
+                      >
+                        取消编辑
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid-24 compact-gap">
+                    <div className="col-12 flex flex-col gap-1">
+                      <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>签名名称</span>
+                      <input
+                        className="field-input"
+                        placeholder="如：商务正式签名、个人简短落款"
+                        value={sigName}
+                        onChange={(e) => setSigName(e.target.value)}
+                      />
+                    </div>
+                    <div className="col-12 flex flex-col gap-1">
+                      <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>适用范围</span>
+                      <div className="flex gap-1 p-0.5 rounded-full w-fit" style={{ background: "var(--hover-bg)" }}>
+                        <button
+                          className={`chip ${sigScope === "all" ? "active" : ""}`}
+                          onClick={() => setSigScope("all")}
+                        >
+                          全邮箱通用
+                        </button>
+                        <button
+                          className={`chip ${sigScope === "accounts" ? "active" : ""}`}
+                          onClick={() => setSigScope("accounts")}
+                        >
+                          指定个别邮箱
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {sigScope === "accounts" && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+                        选择使用此签名的邮箱（可多选，优先级高于全邮箱通用签名）
+                      </span>
+                      {accounts.length === 0 ? (
+                        <div className="text-[12px]" style={{ color: "var(--text-tertiary)" }}>
+                          尚未接入任何邮箱账号，请先在「账号与协议」中添加。
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {accounts.map((acc) => {
+                            const checked = sigAccountIds.includes(acc.id);
+                            return (
+                              <button
+                                key={acc.id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px]"
+                                style={{
+                                  background: checked ? "var(--accent-soft)" : "var(--card-subtle)",
+                                  color: checked ? "var(--accent-text)" : "var(--text-secondary)",
+                                  border: `1px solid ${checked ? "var(--accent-btn)" : "var(--hairline-strong)"}`,
+                                  fontWeight: checked ? 600 : 400
+                                }}
+                                onClick={() => toggleSigAccount(acc.id)}
+                              >
+                                <span className="w-2 h-2 rounded-full" style={{ background: acc.color }} />
+                                <span>{acc.name}</span>
+                                <span className="text-[11px] opacity-75">({acc.email})</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>签名正文（发信时自动以 -- 分隔附于文末）</span>
+                    <textarea
+                      className="w-full rounded-md p-2.5 text-[12px] leading-5 resize-y"
+                      rows={4}
+                      style={{
+                        background: "var(--card-bg)",
+                        border: "1px solid var(--hairline-strong)"
+                      }}
+                      placeholder={"张三 | 产品研发部\n电话：138-0000-0000\n某某科技有限公司"}
+                      value={sigContent}
+                      onChange={(e) => setSigContent(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="inline-flex items-center gap-2 text-[12px] cursor-pointer select-none">
+                      <button
+                        type="button"
+                        className={`toggle ${sigEnabled ? "on" : ""}`}
+                        onClick={() => setSigEnabled(!sigEnabled)}
+                      />
+                      <span style={{ color: "var(--text-secondary)" }}>新建 / 回复邮件时自动默认带入</span>
+                    </label>
+                    <button className="btn-primary" style={{ height: 32 }} onClick={handleSaveSignature}>
+                      {editingSigId ? "保存修改" : "添加签名"}
+                    </button>
                   </div>
                 </div>
               </>

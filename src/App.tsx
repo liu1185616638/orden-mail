@@ -48,6 +48,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { UpdateModal, type UpdateDownloadState } from "./components/UpdateModal";
 import { AGG_FIELD_LABELS, aggregateEmails } from "./utils/aggregation";
 import { cleanSnippet } from "./utils/sanitize";
+import { formatSignatureBlock, replaceSignatureInBody, resolveDefaultSignature } from "./utils/signature";
 import {
   STYLES,
   type Account,
@@ -94,7 +95,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   blockRemoteImages: true,
   pollIntervalMinutes: 5,
   autoCheckUpdate: true,
-  skippedUpdateVersion: null
+  skippedUpdateVersion: null,
+  signatures: []
 };
 
 function formatRelTime(ts: number): string {
@@ -180,7 +182,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.3");
+  const [appVersion, setAppVersion] = useState("0.1.4");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -316,7 +318,8 @@ export const App: React.FC = () => {
         const merged: AppSettings = {
           ...DEFAULT_SETTINGS,
           ...loaded,
-          aggregationRules: normalizedRules
+          aggregationRules: normalizedRules,
+          signatures: Array.isArray(loaded.signatures) ? loaded.signatures : []
         };
         setSettings(merged);
         // 每次启动仅自动向 GitHub 检查一次更新（延迟 1.5s 避免阻塞首屏绘制）
@@ -740,7 +743,11 @@ export const App: React.FC = () => {
   const handleQuickReply = async () => {
     if (!activeThread || !quickReply.trim()) return;
     const latest = activeThread.primary;
-    const body = quickReply.trim();
+    // 快速回复同步自动附带当前发件账号的默认个人签名（专属优先、其次全邮箱通用）
+    const defaultSig = resolveDefaultSignature(settings.signatures ?? [], latest.accountId);
+    const body = defaultSig
+      ? replaceSignatureInBody(quickReply.trim(), "", formatSignatureBlock(defaultSig.content))
+      : quickReply.trim();
     setQuickReply("");
     await handleSend({
       accountId: latest.accountId,
@@ -1012,7 +1019,13 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          <button className="compose-btn btn-primary w-full" onClick={() => { setComposerInit(null); setComposerOpen(true); }}>
+          <button
+            className="compose-btn btn-primary w-full"
+            onClick={() => {
+              setComposerInit(selectedAccount !== "all" ? { accountId: selectedAccount } : null);
+              setComposerOpen(true);
+            }}
+          >
             <PenLine size={16} />
             <span className="hide-rail flex-1 text-left">撰写邮件</span>
             <kbd className="hide-rail" style={{ background: "rgba(255,255,255,0.2)", color: "#fff", borderColor: "rgba(255,255,255,0.25)" }}>C</kbd>
@@ -1543,11 +1556,16 @@ export const App: React.FC = () => {
       <Composer
         open={composerOpen}
         accounts={accounts}
+        signatures={settings.signatures ?? []}
         undoSeconds={settings.undoSeconds}
         initial={composerInit}
         onClose={() => setComposerOpen(false)}
         onSend={handleSend}
         onSaveDraft={handleSaveDraft}
+        onManageSignatures={() => {
+          setSettingsTab("signatures");
+          setSettingsOpen(true);
+        }}
       />
 
       <CommandPalette

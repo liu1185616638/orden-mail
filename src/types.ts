@@ -14,6 +14,18 @@ export interface AggregationRule {
   enabled: boolean;
 }
 
+export type SignatureScope = "all" | "accounts";
+
+export interface EmailSignature {
+  id: string;
+  name: string;
+  content: string;
+  /** all: 全邮箱通用；accounts: 仅指定个别邮箱使用 */
+  scope: SignatureScope;
+  accountIds: string[];
+  enabled: boolean;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -134,6 +146,7 @@ export interface AppSettings {
   pollIntervalMinutes: number;
   autoCheckUpdate?: boolean;
   skippedUpdateVersion?: string | null;
+  signatures?: EmailSignature[];
 }
 
 export interface UpdateCheckResult {
@@ -257,6 +270,6 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     smtpPort: 465,
     smtpStarttls: false,
     color: "#1d6f5c",
-    tip: "支持任意标准 Dovecot / Postfix / Stalwart 自建服务器，可自定义端口与 STARTTLS。"
+    tip: "支持企业自建邮局（Dovecot/Postfix/Coremail 等），自动兼容 993/995/465 SSL 与 110/143/25/587 STARTTLS/明文端口。"
   }
 ];

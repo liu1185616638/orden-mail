@@ -1,8 +1,9 @@
 use futures::TryStreamExt;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use utf7_imap::decode_utf7_imap;
 
 use crate::error::{AppError, AppResult};
-use crate::protocol::connect_tls;
+use crate::protocol::{connect_tcp, connect_tls, upgrade_tls, MaybeTlsStream};
 
 /// 拉取的单封 IMAP 原始邮件
 pub struct ImapFetchedMessage {
@@ -12,16 +13,55 @@ pub struct ImapFetchedMessage {
     pub is_starred: bool,
 }
 
-/// 连接到 IMAP TLS 服务器并登录；针对网易 163/126/yeah.net 自动发送 ID 命令避免 Unsafe Login
+/// 连接到 IMAP 服务器并登录：
+/// - 143 端口：明文建连后优先尝试 STARTTLS 加密升级，若服务器不支持则平滑回退明文；
+/// - 其他端口（如 993）：直接建立隐式 SSL/TLS 连接；
+/// - 针对网易 163/126/yeah.net 自动发送 ID 命令避免 Unsafe Login。
 async fn login_session(
     host: &str,
     port: u16,
     username: &str,
     secret: &str,
-) -> AppResult<async_imap::Session<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>> {
-    let tls = connect_tls(host, port).await?;
+) -> AppResult<async_imap::Session<MaybeTlsStream>> {
+    let stream = if port == 143 {
+        let tcp = connect_tcp(host, port).await?;
+        let mut reader = BufReader::new(tcp);
+        // 1. 消费服务端欢迎行 (* OK ...)
+        let mut greeting = Vec::new();
+        reader.read_until(b'\n', &mut greeting).await?;
+        // 2. 尝试机会型 STARTTLS 升级，跳过可能伴随的 untagged 行直到收到 A000 标记行
+        reader.get_mut().write_all(b"A000 STARTTLS\r\n").await?;
+        reader.get_mut().flush().await?;
+        let mut starttls_ok = false;
+        for _ in 0..20 {
+            let mut resp = Vec::new();
+            let n = reader.read_until(b'\n', &mut resp).await?;
+            if n == 0 {
+                break;
+            }
+            let resp_str = String::from_utf8_lossy(&resp).to_ascii_uppercase();
+            if resp_str.starts_with("A000 OK") {
+                starttls_ok = true;
+                break;
+            }
+            if resp_str.starts_with("A000 ") {
+                break;
+            }
+        }
+        let tcp = reader.into_inner();
+        if starttls_ok {
+            let tls = upgrade_tls(tcp, host, port).await?;
+            MaybeTlsStream::Tls(Box::new(tls))
+        } else {
+            MaybeTlsStream::Plain(tcp)
+        }
+    } else {
+        let tls = connect_tls(host, port).await?;
+        MaybeTlsStream::Tls(Box::new(tls))
+    };
+
     // async-imap 开启 runtime-tokio 后直接使用原生 tokio AsyncRead/AsyncWrite
-    let client = async_imap::Client::new(tls);
+    let client = async_imap::Client::new(stream);
     let mut session = client
         .login(username, secret)
         .await

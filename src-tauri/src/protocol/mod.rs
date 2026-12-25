@@ -3,11 +3,14 @@ pub mod pop3;
 pub mod smtp;
 
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use chrono::Utc;
 use mail_parser::{MessageParser, MimeHeaders};
 use rustls_pki_types::ServerName;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::{rustls, TlsConnector};
@@ -16,8 +19,66 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 use crate::models::{AttachmentMeta, EmailRecord};
 
-/// 构建共享的 Rustls TLS 连接器（内置 webpki 根证书，跨平台一致）
-pub async fn connect_tls(host: &str, port: u16) -> AppResult<TlsStream<TcpStream>> {
+/// 统一承载明文 TCP 与 TLS 加密流，供 POP3 / IMAP 复用（兼容 110/143 明文与 STARTTLS 升级）
+#[derive(Debug)]
+pub enum MaybeTlsStream {
+    Plain(TcpStream),
+    Tls(Box<TlsStream<TcpStream>>),
+}
+
+impl AsyncRead for MaybeTlsStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        match &mut *self {
+            MaybeTlsStream::Plain(s) => Pin::new(s).poll_read(cx, buf),
+            MaybeTlsStream::Tls(s) => Pin::new(&mut **s).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for MaybeTlsStream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        match &mut *self {
+            MaybeTlsStream::Plain(s) => Pin::new(s).poll_write(cx, buf),
+            MaybeTlsStream::Tls(s) => Pin::new(&mut **s).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match &mut *self {
+            MaybeTlsStream::Plain(s) => Pin::new(s).poll_flush(cx),
+            MaybeTlsStream::Tls(s) => Pin::new(&mut **s).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match &mut *self {
+            MaybeTlsStream::Plain(s) => Pin::new(s).poll_shutdown(cx),
+            MaybeTlsStream::Tls(s) => Pin::new(&mut **s).poll_shutdown(cx),
+        }
+    }
+}
+
+/// 建立带 15 秒超时的明文 TCP 连接
+pub async fn connect_tcp(host: &str, port: u16) -> AppResult<TcpStream> {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        TcpStream::connect((host, port)),
+    )
+    .await
+    .map_err(|_| AppError::Protocol(format!("连接 {host}:{port} 超时")))?
+    .map_err(|e| AppError::Protocol(format!("无法连接到 {host}:{port}：{e}")))
+}
+
+/// 将已建立的 TCP 连接升级为 Rustls TLS 连接（内置 webpki 根证书，支持隐式 TLS 与 STARTTLS/STLS）
+pub async fn upgrade_tls(tcp: TcpStream, host: &str, port: u16) -> AppResult<TlsStream<TcpStream>> {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 
@@ -32,17 +93,16 @@ pub async fn connect_tls(host: &str, port: u16) -> AppResult<TlsStream<TcpStream
     let server_name = ServerName::try_from(host.to_string())
         .map_err(|_| AppError::Protocol(format!("无效的主机名：{host}")))?;
 
-    let tcp = tokio::time::timeout(
-        std::time::Duration::from_secs(15),
-        TcpStream::connect((host, port)),
-    )
-    .await
-    .map_err(|_| AppError::Protocol(format!("连接 {host}:{port} 超时")))??;
-
     connector
         .connect(server_name, tcp)
         .await
         .map_err(|e| AppError::Protocol(format!("TLS 握手失败（{host}:{port}）：{e}")))
+}
+
+/// 直接建立隐式 SSL/TLS 连接（适用于 993 / 995 等加密端口）
+pub async fn connect_tls(host: &str, port: u16) -> AppResult<TlsStream<TcpStream>> {
+    let tcp = connect_tcp(host, port).await?;
+    upgrade_tls(tcp, host, port).await
 }
 
 /// 解析原始 RFC 5322 / MIME 字节流为本地 EmailRecord，并将附件落盘至指定目录

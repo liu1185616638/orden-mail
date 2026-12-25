@@ -177,6 +177,32 @@ fn default_aggregation_rules() -> Vec<AggregationRule> {
     vec![]
 }
 
+fn default_signature_scope() -> String {
+    "all".into()
+}
+
+fn default_signatures() -> Vec<EmailSignature> {
+    vec![]
+}
+
+/// 发信人个人签名配置（支持多套，可设为全邮箱通用或指定个别邮箱使用）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmailSignature {
+    pub id: String,
+    pub name: String,
+    pub content: String,
+    /// all（全邮箱通用） | accounts（仅指定个别邮箱使用）
+    #[serde(default = "default_signature_scope")]
+    pub scope: String,
+    /// scope 为 accounts 时绑定的邮箱账号 ID 列表
+    #[serde(default)]
+    pub account_ids: Vec<String>,
+    /// 是否作为匹配邮箱的默认自动附带签名
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
 fn default_true() -> bool {
     true
 }
@@ -206,6 +232,9 @@ pub struct AppSettings {
     /// 用户主动选择跳过的版本号（仅影响启动自动弹窗，不影响手动检查）
     #[serde(default)]
     pub skipped_update_version: Option<String>,
+    /// 多套发信人个人签名（支持全邮箱通用或绑定至指定个别邮箱）
+    #[serde(default = "default_signatures")]
+    pub signatures: Vec<EmailSignature>,
 }
 
 impl Default for AppSettings {
@@ -226,6 +255,7 @@ impl Default for AppSettings {
             poll_interval_minutes: 5,
             auto_check_update: true,
             skipped_update_version: None,
+            signatures: default_signatures(),
         }
     }
 }
