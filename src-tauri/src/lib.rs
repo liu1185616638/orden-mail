@@ -145,6 +145,7 @@ pub fn run() {
             commands::reveal_attachment,
             commands::save_attachment_as,
             commands::get_app_version,
+            commands::get_window_platform,
             commands::check_for_updates,
             commands::download_update,
             commands::cancel_update_download,

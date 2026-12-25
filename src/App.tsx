@@ -152,6 +152,8 @@ export const App: React.FC = () => {
   const [toggledThreadMsgIds, setToggledThreadMsgIds] = useState<Set<string>>(new Set());
 
   const [sizeClass, setSizeClass] = useState<SizeClass>("l");
+  const [winPlatform, setWinPlatform] = useState<"win11" | "win10" | "other">("other");
+  const [isMaximized, setIsMaximized] = useState(false);
   const [mobileView, setMobileView] = useState<"list" | "detail">("list");
   const [sidebarRail, setSidebarRail] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -178,7 +180,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.1");
+  const [appVersion, setAppVersion] = useState("0.1.2");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -196,7 +198,7 @@ export const App: React.FC = () => {
     }, ms);
   }, []);
 
-  // 将多风格 / 深浅 / 材质 / 密度 / 自适应尺寸同步到根元素 data-* 属性
+  // 将多风格 / 深浅 / 材质 / 密度 / 自适应尺寸 / Win10 平台与最大化态同步到根元素 data-* 属性
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.style = settings.style;
@@ -205,7 +207,27 @@ export const App: React.FC = () => {
     root.dataset.density = settings.density;
     root.dataset.size = sizeClass;
     root.dataset.mobileView = mobileView;
-  }, [settings, sizeClass, mobileView]);
+    root.dataset.winPlatform = winPlatform;
+    root.dataset.maximized = isMaximized ? "true" : "false";
+  }, [settings, sizeClass, mobileView, winPlatform, isMaximized]);
+
+  // 识别 Windows 10 / 11 平台并实时监听窗口最大化状态（用于 Win10 外围圆角与阴影切换）
+  useEffect(() => {
+    if (!isTauri) return;
+    api.getWindowPlatform().then(setWinPlatform).catch(() => {});
+    const win = getCurrentWindow();
+    const syncMaximized = () => {
+      win.isMaximized().then(setIsMaximized).catch(() => {});
+    };
+    syncMaximized();
+    let unlisten: (() => void) | undefined;
+    win.onResized(syncMaximized).then((u) => {
+      unlisten = u;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   // 监听窗口容器尺寸变化，自动执行 M3 五级自适应断点切换
   useEffect(() => {
@@ -846,11 +868,11 @@ export const App: React.FC = () => {
             <PanelLeft size={16} />
           </button>
           <div className="flex items-center gap-2 font-semibold text-[13px] whitespace-nowrap" data-tauri-drag-region>
-            <span className="brand-mark">
+            <span className="brand-mark pointer-events-none">
               <OrdenLogoMark className="w-4 h-4" />
             </span>
-            <span>序邮</span>
-            <span className="text-[11px] font-normal hidden sm:inline" style={{ color: "var(--text-tertiary)" }}>OrdenMail</span>
+            <span className="pointer-events-none">序邮</span>
+            <span className="text-[11px] font-normal hidden sm:inline pointer-events-none" style={{ color: "var(--text-tertiary)" }}>OrdenMail</span>
           </div>
         </div>
 
@@ -1577,6 +1599,7 @@ export const App: React.FC = () => {
         rules={rules}
         settings={settings}
         showGrid={showGrid}
+        winPlatform={winPlatform}
         appVersion={appVersion}
         checkingUpdate={checkingUpdate}
         updateInfo={updateInfo}

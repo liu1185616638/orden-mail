@@ -34,8 +34,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ menu, onClose }) => {
     const w = el?.offsetWidth ?? 208;
     const h = el?.offsetHeight ?? 260;
     const pad = 8;
-    const left = Math.min(menu.x, window.innerWidth - w - pad);
-    const top = Math.min(menu.y, window.innerHeight - h - pad);
+    // 在 Win10 非最大化模式下 .app-shell 存在外围阴影内边距并作为 fixed 包含块，需扣除容器偏移
+    const parentRect = el?.parentElement?.getBoundingClientRect();
+    const offsetX = parentRect ? parentRect.left : 0;
+    const offsetY = parentRect ? parentRect.top : 0;
+    const maxW = parentRect ? parentRect.width : window.innerWidth;
+    const maxH = parentRect ? parentRect.height : window.innerHeight;
+    const left = Math.min(menu.x - offsetX, maxW - w - pad);
+    const top = Math.min(menu.y - offsetY, maxH - h - pad);
     setPos({ left: Math.max(pad, left), top: Math.max(pad, top) });
   }, [menu]);
 

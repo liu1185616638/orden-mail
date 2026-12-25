@@ -519,6 +519,23 @@ pub fn get_app_version() -> String {
     updater::CURRENT_VERSION.to_string()
 }
 
+/// 返回窗口渲染平台标识（win11 | win10 | other），供前端适配圆角与阴影策略
+#[tauri::command]
+pub fn get_window_platform() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if is_windows_11() {
+            "win11".into()
+        } else {
+            "win10".into()
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "other".into()
+    }
+}
+
 /// 从 GitHub Releases 检查是否存在更新版本
 #[tauri::command]
 pub async fn check_for_updates() -> AppResult<UpdateCheckResult> {
@@ -601,7 +618,50 @@ fn open_path_in_os(path: &std::path::Path) -> AppResult<()> {
     }
 }
 
-/// 在 Windows 11 上应用 DWM 原生圆角裁剪、WebView2 透明背景与 Mica / Acrylic 材质
+/// 通过 ntdll!RtlGetVersion 获取真实 Windows Build 版本号（不受兼容性 manifest 伪装）
+#[cfg(target_os = "windows")]
+pub fn windows_build_number() -> u32 {
+    #[repr(C)]
+    struct RtlOsVersionInfoW {
+        dw_os_version_info_size: u32,
+        dw_major_version: u32,
+        dw_minor_version: u32,
+        dw_build_number: u32,
+        dw_platform_id: u32,
+        sz_csd_version: [u16; 128],
+    }
+
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn RtlGetVersion(lp_version_information: *mut RtlOsVersionInfoW) -> i32;
+    }
+
+    unsafe {
+        let mut info = RtlOsVersionInfoW {
+            dw_os_version_info_size: std::mem::size_of::<RtlOsVersionInfoW>() as u32,
+            dw_major_version: 0,
+            dw_minor_version: 0,
+            dw_build_number: 0,
+            dw_platform_id: 0,
+            sz_csd_version: [0; 128],
+        };
+        if RtlGetVersion(&mut info) == 0 {
+            return info.dw_build_number;
+        }
+    }
+    0
+}
+
+/// 判断当前是否为 Windows 11（内核 Build >= 22000）
+#[cfg(target_os = "windows")]
+pub fn is_windows_11() -> bool {
+    windows_build_number() >= 22000
+}
+
+/// 按 Windows 11 / Windows 10 分别应用最佳窗口圆角、阴影与背景材质：
+/// - Windows 11：使用 DWM 原生 DWMWCP_ROUND 圆角、原生阴影与 Mica / Acrylic 材质；
+/// - Windows 10：禁用会导致拖动严重掉帧的 ACCENT_ENABLE_ACRYLICBLURBEHIND，关闭冲突的原生直角阴影，
+///   保留透明 WebView2 表面由前端绘制丝滑无延迟的圆角边框与柔和四周阴影。
 pub fn apply_window_material(app: &AppHandle, material: &str, theme: &str) {
     #[cfg(target_os = "windows")]
     {
@@ -611,7 +671,18 @@ pub fn apply_window_material(app: &AppHandle, material: &str, theme: &str) {
 
         if let Some(window) = app.get_webview_window("main") {
             let dark = theme == "dark";
-            // 1. 启用 Windows 11 DWM 原生圆角裁剪，消除 CSS border-radius 露出的四角白边
+            if !is_windows_11() {
+                // Windows 10 专用高性能路径：绝不触碰 SetWindowCompositionAttribute / Acrylic（根治拖动高延迟），
+                // 关闭冲突的原生直角阴影，由前端在透明表面上渲染流畅的圆角边框与柔和四周阴影。
+                let _ = window.set_shadow(false);
+                let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                return;
+            }
+
+            // Windows 11 原生路径：先清除旧材质，再启用 DWM 原生圆角裁剪与系统阴影
+            let _ = window_vibrancy::clear_mica(&window);
+            let _ = window_vibrancy::clear_acrylic(&window);
+            let _ = window.set_shadow(true);
             if let Ok(hwnd) = window.hwnd() {
                 unsafe {
                     let pref = DWMWCP_ROUND;
@@ -624,16 +695,16 @@ pub fn apply_window_material(app: &AppHandle, material: &str, theme: &str) {
                 }
             }
 
-            // 2. 重置旧材质并显式设置 WebView2 背景色，避免默认白底闪烁或残留在边角
-            let _ = window_vibrancy::clear_mica(&window);
-            let _ = window_vibrancy::clear_acrylic(&window);
-
             match material {
                 "mica" => {
                     let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
                     if window_vibrancy::apply_mica(&window, Some(dark)).is_err() {
-                        let color = if dark { (22, 26, 35, 200) } else { (240, 244, 250, 200) };
-                        let _ = window_vibrancy::apply_acrylic(&window, Some(color));
+                        let bg = if dark {
+                            tauri::window::Color(23, 26, 33, 255)
+                        } else {
+                            tauri::window::Color(238, 241, 246, 255)
+                        };
+                        let _ = window.set_background_color(Some(bg));
                     }
                 }
                 "acrylic" => {
@@ -667,5 +738,12 @@ mod tests {
         assert!(text.starts_with("%PDF-1.4\n"));
         assert!(text.contains("xref\n0 6\n"));
         assert!(text.ends_with("%%EOF\n"));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn detects_real_windows_build_number() {
+        let build = windows_build_number();
+        assert!(build >= 10240, "Windows 10/11 Build 号应不低于 10240，实际为 {build}");
     }
 }

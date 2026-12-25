@@ -22,6 +22,7 @@ interface SettingsModalProps {
   rules: MailRule[];
   settings: AppSettings;
   showGrid: boolean;
+  winPlatform: "win11" | "win10" | "other";
   appVersion: string;
   checkingUpdate: boolean;
   updateInfo: UpdateCheckResult | null;
@@ -54,6 +55,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   rules,
   settings,
   showGrid,
+  winPlatform,
   appVersion,
   checkingUpdate,
   updateInfo,
@@ -371,7 +373,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button className={`chip ${settings.theme === "dark" ? "active" : ""}`} onClick={() => onUpdateSettings({ ...settings, theme: "dark" })}>深色</button>
                     </div>
                   </RowSetting>
-                  <RowSetting title="窗口背景材质" desc="Mica 温润低耗、Acrylic 玻璃通透、纯色利落" border>
+                  <RowSetting
+                    title="窗口背景材质"
+                    desc={
+                      winPlatform === "win10"
+                        ? "当前为 Windows 10，为避免系统 Acrylic 导致窗口拖动卡顿，已自动启用流畅圆角实底渲染"
+                        : "Mica 温润低耗、Acrylic 玻璃通透、纯色利落"
+                    }
+                    border
+                  >
                     <div className="flex gap-1 p-0.5 rounded-full" style={{ background: "var(--hover-bg)" }}>
                       {(["mica", "acrylic", "solid"] as const).map((m) => (
                         <button key={m} className={`chip ${settings.material === m ? "active" : ""}`} onClick={() => onUpdateSettings({ ...settings, material: m })}>
