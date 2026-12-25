@@ -25,6 +25,7 @@ import {
   Moon,
   PanelLeft,
   PanelRight,
+  Paperclip,
   PenLine,
   RefreshCw,
   Reply,
@@ -99,25 +100,44 @@ const DEFAULT_SETTINGS: AppSettings = {
   signatures: []
 };
 
+/** 为不同聚合组与发件人生成稳定协调的圆形头像底色（提升列表扫读辨识度） */
+const AVATAR_PALETTE = [
+  "#7b2d4e",
+  "#8bbd36",
+  "#6e2c52",
+  "#e2b11a",
+  "#6c63d9",
+  "#2f7d6d",
+  "#d46a3e",
+  "#3b6fd8"
+];
+
+function pickAvatarColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
 function formatRelTime(ts: number): string {
   const d = new Date(ts * 1000);
   const now = new Date();
+  const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   if (d.toDateString() === now.toDateString()) {
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return hhmm;
   }
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / 86400000);
-  if (diffDays === 1) return "昨天";
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
-}
-
-function getGroupLabel(ts: number): "今天" | "昨天" | "更早" {
-  const d = new Date(ts * 1000);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return "今天";
-  const y = new Date(now);
-  y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return "昨天";
-  return "更早";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) {
+    return `昨天 ${hhmm}`;
+  }
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${mm}/${dd} ${hhmm}`;
+  }
+  return `${d.getFullYear()}/${mm}/${dd}`;
 }
 
 function formatBytes(bytes: number): string {
@@ -182,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.4");
+  const [appVersion, setAppVersion] = useState("0.1.5");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -1078,11 +1098,11 @@ export const App: React.FC = () => {
 
         {/* 中栏：邮件列表 */}
         <section className="list-pane" style={{ width: sizeClass === "e" ? 320 : listWidth }}>
-          <div className="p-4 pb-3 flex flex-col gap-3 shrink-0" style={{ borderBottom: "1px solid var(--hairline)" }}>
+          <div className="p-3 pb-2.5 flex flex-col gap-2 shrink-0" style={{ borderBottom: "1px solid var(--hairline)" }}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[20px] leading-7 font-semibold truncate">{folderTitle}</span>
-                <span className="text-[12px] shrink-0 truncate" style={{ color: "var(--text-tertiary)" }}>
+                <span className="text-[18px] leading-6 font-semibold truncate">{folderTitle}</span>
+                <span className="text-[11px] shrink-0 truncate" style={{ color: "var(--text-tertiary)" }}>
                   {enabledAggRuleCount > 0 ? `${enabledAggRuleCount} 条聚合规则` : settings.threadMode ? "会话视图" : "平铺视图"}
                 </span>
               </div>
@@ -1135,7 +1155,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 scroll-area p-2 flex flex-col gap-1">
+          <div className="flex-1 min-h-0 scroll-area px-1.5 py-1 flex flex-col">
             {accounts.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <div className="w-12 h-12 rounded-xl grid place-items-center" style={{ background: "var(--brand-grad)", color: "#fff" }}>
@@ -1163,89 +1183,115 @@ export const App: React.FC = () => {
                 <span>当前视图暂无邮件</span>
               </div>
             ) : (
-              (["今天", "昨天", "更早"] as const).map((group) => {
-                const rows = displayItems.filter((x) => getGroupLabel(x.primary.dateTs) === group);
-                if (!rows.length) return null;
+              displayItems.map(({ key, matchedRule, primary, thread }) => {
+                const acc = accounts.find((a) => a.id === primary.accountId);
+                const isSel = activeThread?.key === key;
+                const anyUnread = thread.some((t) => t.isUnread);
+                const hasAttachment = thread.some((t) => t.attachments.length > 0);
+                const isGrouped = Boolean(matchedRule) || thread.length > 1;
+                // 聚合邮件将聚合名称作为第 1 行主标题；第 2 行按聚合维度补充发件人或最新主题
+                const line1Title = matchedRule ? matchedRule.name : primary.senderName;
+                const line2Subtitle = matchedRule
+                  ? matchedRule.matchField === "sender"
+                    ? primary.subject
+                    : primary.senderName && primary.senderName !== matchedRule.name
+                      ? primary.senderName
+                      : primary.subject
+                  : primary.subject;
+                const snippetText = cleanSnippet(primary.snippet, primary.bodyText, primary.bodyHtml);
+                const line3Preview = primary.scheduledAt
+                  ? `[定时] ${snippetText || primary.subject}`
+                  : snippetText || primary.subject;
+                const countLabel = thread.length > 99 ? "99+" : String(thread.length);
+                const avatarText = (line1Title.trim().charAt(0) || primary.senderName.trim().charAt(0) || "邮").toUpperCase();
+                const avatarBg = pickAvatarColor(line1Title || primary.senderEmail);
+
                 return (
-                  <React.Fragment key={group}>
-                    <div className="px-2 pt-2 pb-1 text-[11px] font-semibold" style={{ color: "var(--text-tertiary)" }}>{group}</div>
-                    {rows.map(({ key, matchedRule, primary, thread }) => {
-                      const acc = accounts.find((a) => a.id === primary.accountId);
-                      const isSel = activeThread?.key === key;
-                      const anyUnread = thread.some((t) => t.isUnread);
-                      return (
-                        <article
-                          key={key}
-                          className={`mail-item ${isSel ? "selected" : ""}`}
-                          onClick={() => {
-                            setSelectedEmailId(primary.id);
-                            if (primary.isUnread) handleFlag(primary, "unread", false);
-                            if (sizeClass === "m" || sizeClass === "c") setMobileView("detail");
-                          }}
-                          onContextMenu={(e) => openEmailContextMenu(e, primary, matchedRule)}
+                  <article
+                    key={key}
+                    className={`mail-item ${isSel ? "selected" : ""}`}
+                    onClick={() => {
+                      setSelectedEmailId(primary.id);
+                      if (primary.isUnread) handleFlag(primary, "unread", false);
+                      if (sizeClass === "m" || sizeClass === "c") setMobileView("detail");
+                    }}
+                    onContextMenu={(e) => openEmailContextMenu(e, primary, matchedRule)}
+                  >
+                    {/* 左侧圆形头像（聚合邮件底部呈现叠层圆弧；多账号视图附带账号色标） */}
+                    <div
+                      className={`mail-avatar ${isGrouped ? "stacked" : ""}`}
+                      style={{ background: avatarBg }}
+                      title={matchedRule ? `按${AGG_FIELD_LABELS[matchedRule.matchField]}聚合：${matchedRule.name}` : primary.senderName}
+                    >
+                      {avatarText}
+                      {selectedAccount === "all" && acc && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full absolute -right-0.5 -bottom-0.5"
+                          style={{ background: acc.color, border: "2px solid var(--card-bg)" }}
+                        />
+                      )}
+                    </div>
+
+                    {/* 右侧严格三行紧凑信息：第 1 行(未读圆点+主标题) / 第 2 行(副标题+计数+附件) / 第 3 行(单行摘要+时间) */}
+                    <div className="flex-1 min-w-0 flex flex-col gap-[2px]">
+                      <div className="flex items-center gap-1.5 min-w-0 h-[19px]">
+                        {anyUnread && (
+                          <span
+                            className="shrink-0 rounded-full"
+                            style={{ width: 7, height: 7, background: "#ef4444" }}
+                            title="未读邮件"
+                          />
+                        )}
+                        <span
+                          className={`flex-1 truncate text-[13px] leading-[19px] ${anyUnread ? "font-bold" : "font-medium"}`}
+                          style={{ color: "var(--text-primary)" }}
                         >
-                          {anyUnread && (
-                            <span
-                              style={{ position: "absolute", left: 6, top: 24, width: 6, height: 6, borderRadius: "50%", background: "var(--accent-btn)" }}
-                            />
-                          )}
-                          <div
-                            className="w-8 h-8 rounded-lg grid place-items-center text-white text-[12px] font-semibold shrink-0 relative"
-                            style={{ background: acc?.color || "#2558d9" }}
-                          >
-                            {primary.senderName.charAt(0).toUpperCase()}
-                            {selectedAccount === "all" && acc && (
-                              <span
-                                className="w-2.5 h-2.5 rounded-full absolute -right-0.5 -bottom-0.5"
-                                style={{ background: acc.color, border: "2px solid var(--card-bg)" }}
-                              />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`flex-1 truncate text-[13px] ${anyUnread ? "font-bold" : "font-medium"}`} style={{ color: anyUnread ? "var(--text-primary)" : "var(--text-secondary)" }}>
-                                {primary.senderName}
-                              </span>
-                              {thread.length > 1 && (
-                                <span className="text-[11px] font-semibold px-1.5 rounded" style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}>
-                                  {thread.length}
-                                </span>
-                              )}
-                              <span className="mail-time text-[11px] shrink-0" style={{ color: anyUnread ? "var(--accent-text)" : "var(--text-tertiary)" }}>
-                                {formatRelTime(primary.dateTs)}
-                              </span>
-                            </div>
-                            <div className={`truncate text-[13px] ${anyUnread ? "font-semibold" : ""}`}>{primary.subject}</div>
-                            <div className="text-[12px] leading-4 line-clamp-2" style={{ color: "var(--text-tertiary)" }}>
-                              {cleanSnippet(primary.snippet, primary.bodyText, primary.bodyHtml)}
-                            </div>
-                            {settings.density === "comfortable" && (matchedRule || primary.tags.length > 0 || primary.attachments.length > 0 || primary.isStarred || primary.scheduledAt) && (
-                              <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                                {matchedRule && (
-                                  <span
-                                    className="text-[11px] px-1.5 rounded font-medium"
-                                    style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
-                                    title={`按${AGG_FIELD_LABELS[matchedRule.matchField]}匹配：${matchedRule.keyword}`}
-                                  >
-                                    {matchedRule.name}
-                                  </span>
-                                )}
-                                {primary.scheduledAt && <span className="text-[11px] px-1.5 rounded" style={{ background: "var(--warn-soft)", color: "var(--warn)" }}>定时发送</span>}
-                                {primary.attachments.length > 0 && <span className="text-[11px] px-1.5 rounded" style={{ background: "var(--hover-bg)", border: "1px solid var(--hairline)" }}>{primary.attachments.length} 个附件</span>}
-                                {primary.tags.map((t) => <span key={t} className="text-[11px] px-1.5 rounded" style={{ background: "var(--hover-bg)", border: "1px solid var(--hairline)" }}>{t}</span>)}
-                                {primary.isStarred && <Star size={12} fill="var(--star)" color="var(--star)" className="ml-auto" />}
-                              </div>
-                            )}
-                          </div>
-                          <div className="hover-actions" onClick={(e) => e.stopPropagation()}>
-                            <button className="icon-btn" style={{ width: 24, height: 24 }} title="归档 (E)" onClick={() => handleMove(primary, "archive", "归档")}><Archive size={13} /></button>
-                            <button className="icon-btn" style={{ width: 24, height: 24 }} title="标星 (S)" onClick={() => handleFlag(primary, "starred", !primary.isStarred)}><Star size={13} fill={primary.isStarred ? "var(--star)" : "none"} color={primary.isStarred ? "var(--star)" : "currentColor"} /></button>
-                            <button className="icon-btn danger" style={{ width: 24, height: 24 }} title="删除" onClick={() => handleMove(primary, "trash", "移入废纸篓")}><Trash2 size={13} /></button>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </React.Fragment>
+                          {line1Title}
+                        </span>
+                        {primary.isStarred && (
+                          <Star size={12} fill="var(--star)" color="var(--star)" className="shrink-0" />
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 min-w-0 h-[19px]">
+                        <span
+                          className={`flex-1 truncate text-[12px] leading-[19px] ${anyUnread ? "font-semibold" : "font-normal"}`}
+                          style={{ color: anyUnread ? "var(--text-primary)" : "var(--text-secondary)" }}
+                        >
+                          {line2Subtitle}
+                        </span>
+                        {thread.length > 1 && (
+                          <span className="mail-count-badge" title={`共聚合 ${thread.length} 封邮件`}>
+                            {countLabel}
+                          </span>
+                        )}
+                        {hasAttachment && (
+                          <Paperclip size={12} style={{ color: "#e68a3e" }} className="shrink-0" />
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 min-w-0 h-[18px]">
+                        <span
+                          className="flex-1 truncate text-[12px] leading-[18px]"
+                          style={{ color: "var(--text-tertiary)" }}
+                        >
+                          {line3Preview}
+                        </span>
+                        <span
+                          className="mail-time text-[11px] leading-[18px] shrink-0"
+                          style={{ color: "var(--text-tertiary)" }}
+                        >
+                          {formatRelTime(primary.dateTs)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="hover-actions" onClick={(e) => e.stopPropagation()}>
+                      <button className="icon-btn" style={{ width: 24, height: 24 }} title="归档 (E)" onClick={() => handleMove(primary, "archive", "归档")}><Archive size={13} /></button>
+                      <button className="icon-btn" style={{ width: 24, height: 24 }} title="标星 (S)" onClick={() => handleFlag(primary, "starred", !primary.isStarred)}><Star size={13} fill={primary.isStarred ? "var(--star)" : "none"} color={primary.isStarred ? "var(--star)" : "currentColor"} /></button>
+                      <button className="icon-btn danger" style={{ width: 24, height: 24 }} title="删除" onClick={() => handleMove(primary, "trash", "移入废纸篓")}><Trash2 size={13} /></button>
+                    </div>
+                  </article>
                 );
               })
             )}
@@ -1324,7 +1370,9 @@ export const App: React.FC = () => {
                 <div className="flex-1 min-h-0 scroll-area p-5">
                   <div className="max-w-[920px] mx-auto flex flex-col gap-4">
                     <div className="flex flex-col gap-2">
-                      <h1 className="text-[20px] leading-7 font-semibold">{activeThread.primary.subject}</h1>
+                      <h1 className="text-[20px] leading-7 font-semibold">
+                        {activeThread.matchedRule ? activeThread.matchedRule.name : activeThread.primary.subject}
+                      </h1>
                       <div className="flex items-center gap-2 flex-wrap">
                         {activeThread.matchedRule && (
                           <button
@@ -1334,7 +1382,7 @@ export const App: React.FC = () => {
                             title="点击编辑此邮件聚合规则"
                             onClick={() => openAggregationModal(activeThread.primary, activeThread.matchedRule!)}
                           >
-                            已按{AGG_FIELD_LABELS[activeThread.matchedRule.matchField]}聚合：{activeThread.matchedRule.name}
+                            按{AGG_FIELD_LABELS[activeThread.matchedRule.matchField]}聚合 · 最新：{activeThread.primary.subject}
                           </button>
                         )}
                         {activeThread.thread.length > 1 && (

@@ -91,7 +91,7 @@ export const api = {
   saveAttachmentAs: (attachmentId: string, destPath: string) =>
     call<void>("save_attachment_as", { attachmentId, destPath }),
 
-  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.4"),
+  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.5"),
   getWindowPlatform: () => call<"win11" | "win10" | "other">("get_window_platform", undefined, () => "other"),
   checkForUpdates: () => call<UpdateCheckResult>("check_for_updates"),
   downloadUpdate: (url: string, filename: string, expectedSha256?: string | null) =>

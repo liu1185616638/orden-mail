@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use tauri::{
     menu::{Menu, MenuItem},
-    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WindowEvent,
 };
 
@@ -80,19 +80,15 @@ pub fn run() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
+                    // 仅响应左键抬起（MouseButtonState::Up），避免 Down 显示 + Up 隐藏造成反复闪烁；
+                    // 点击托盘图标直接唤起并置顶主窗口（隐藏/最小化/被遮挡均可一次唤醒）
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            if window.is_visible().unwrap_or(false) {
-                                let _ = window.hide();
-                            } else {
-                                show_main_window(app);
-                            }
-                        }
+                        show_main_window(tray.app_handle());
                     }
                 })
                 .build(app)?;
