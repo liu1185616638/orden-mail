@@ -202,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.7");
+  const [appVersion, setAppVersion] = useState("0.1.8");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -848,21 +848,35 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [displayItems, activeThread, composerOpen, settingsOpen, paletteOpen, updateModalOpen, aggModalState.open, selectedAccount]);
 
-  // 拖拽调整中栏列表宽度（严格对齐 4px 网格）
+  // 拖拽调整中栏列表宽度（严格对齐 4px 网格；拖拽期间禁用阅读区 iframe 事件防止拖过边界失效）
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
     const startX = e.clientX;
     const startW = listWidth;
+    document.documentElement.dataset.resizing = "true";
     const onMove = (ev: MouseEvent) => {
       const next = Math.min(520, Math.max(280, Math.round((startW + (ev.clientX - startX)) / 4) * 4));
       setListWidth(next);
     };
     const onUp = () => {
+      delete document.documentElement.dataset.resizing;
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", onUp);
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", onUp);
+  };
+
+  // Win10 非最大化模式下从可见圆角边框发起原生硬件级边缘/四角拖拽缩放
+  const beginWin10Resize =
+    (dir: "North" | "South" | "East" | "West" | "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest") =>
+    (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    appWindow?.startResizeDragging(dir).catch(() => {});
   };
 
   const activeAccountObj = selectedAccount === "all" ? null : accounts.find((a) => a.id === selectedAccount) ?? null;
@@ -897,8 +911,9 @@ export const App: React.FC = () => {
       )}
 
       {/* ==================== 40px 融合式无边框标题栏 ==================== */}
-      <header className="titlebar" data-tauri-drag-region>
-        <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
+      {/* 使用 data-tauri-drag-region="deep" 让标题栏内所有非按钮/输入区域均可流畅拖拽与双击最大化 */}
+      <header className="titlebar" data-tauri-drag-region="deep">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             className="icon-btn"
             title="切换侧栏 / 64px 窄轨"
@@ -906,7 +921,7 @@ export const App: React.FC = () => {
           >
             <PanelLeft size={16} />
           </button>
-          <div className="flex items-center gap-2 font-semibold text-[13px] whitespace-nowrap" data-tauri-drag-region>
+          <div className="flex items-center gap-2 font-semibold text-[13px] whitespace-nowrap">
             <span className="brand-mark pointer-events-none">
               <OrdenLogoMark className="w-4 h-4" />
             </span>
@@ -915,7 +930,7 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex justify-center min-w-0 px-2" data-tauri-drag-region>
+        <div className="flex justify-center min-w-0 px-2">
           <button
             className="flex items-center gap-2 px-2.5 rounded-md w-full max-w-[440px] text-[12px]"
             style={{ height: 28, background: "var(--input-bg)", border: "1px solid var(--hairline)", color: "var(--text-tertiary)" }}
@@ -1305,10 +1320,11 @@ export const App: React.FC = () => {
 
         {sizeClass !== "m" && sizeClass !== "c" && (
           <div
-            style={{ width: 4, margin: "0 -2px", cursor: "col-resize", zIndex: 12, position: "relative" }}
+            style={{ width: 6, margin: "0 -3px", cursor: "col-resize", zIndex: 12, position: "relative" }}
+            title="左右拖拽调整邮件列表宽度"
             onMouseDown={startResize}
           >
-            <div style={{ position: "absolute", top: 0, bottom: 0, left: 1, width: 1, background: "var(--hairline)" }} />
+            <div style={{ position: "absolute", top: 0, bottom: 0, left: 2, width: 1, background: "var(--hairline)" }} />
           </div>
         )}
 
@@ -1699,6 +1715,20 @@ export const App: React.FC = () => {
         onOpenReleasePage={handleOpenReleasePage}
         onToast={(msg) => showToast(msg)}
       />
+
+      {/* Win10 非最大化模式下的可视化边缘与四角拖拽缩放热区（贴合圆角窗口实际可见边缘） */}
+      {isTauri && winPlatform === "win10" && !isMaximized && (
+        <>
+          <div style={{ position: "absolute", top: 0, left: 10, right: 10, height: 4, cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("North")} />
+          <div style={{ position: "absolute", bottom: 0, left: 10, right: 10, height: 5, cursor: "ns-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("South")} />
+          <div style={{ position: "absolute", left: 0, top: 10, bottom: 10, width: 5, cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("West")} />
+          <div style={{ position: "absolute", right: 0, top: 10, bottom: 10, width: 5, cursor: "ew-resize", zIndex: 95 }} onMouseDown={beginWin10Resize("East")} />
+          <div style={{ position: "absolute", top: 0, left: 0, width: 10, height: 10, cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthWest")} />
+          <div style={{ position: "absolute", top: 0, right: 0, width: 10, height: 10, cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("NorthEast")} />
+          <div style={{ position: "absolute", bottom: 0, left: 0, width: 10, height: 10, cursor: "nesw-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthWest")} />
+          <div style={{ position: "absolute", bottom: 0, right: 0, width: 10, height: 10, cursor: "nwse-resize", zIndex: 96 }} onMouseDown={beginWin10Resize("SouthEast")} />
+        </>
+      )}
 
       {toast && (
         <div

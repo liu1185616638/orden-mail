@@ -564,3 +564,12 @@ kbd {
 .modal-surface { background: var(--modal-bg); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); }
 .card-surface { background: var(--reader-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); }
 .sub-card { background: var(--card-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+
+/* 分隔线拖拽调整中栏宽度期间禁用 iframe 事件穿透与文本选中，防止拖入阅读区时中断 */
+:root[data-resizing="true"] {
+  user-select: none;
+  cursor: col-resize;
+}
+:root[data-resizing="true"] iframe {
+  pointer-events: none !important;
+}
