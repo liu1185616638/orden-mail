@@ -91,7 +91,7 @@ export const api = {
   saveAttachmentAs: (attachmentId: string, destPath: string) =>
     call<void>("save_attachment_as", { attachmentId, destPath }),
 
-  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.9"),
+  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.10"),
   getWindowPlatform: () => call<"win11" | "win10" | "other">("get_window_platform", undefined, () => "other"),
   startWindowDrag: () => call<void>("start_window_drag", undefined, () => undefined),
   startWindowResize: (

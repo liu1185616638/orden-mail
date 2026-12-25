@@ -202,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.9");
+  const [appVersion, setAppVersion] = useState("0.1.10");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);

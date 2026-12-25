@@ -1,6 +1,6 @@
 [package]
 name = "orden-mail"
-version = "0.1.9"
+version = "0.1.10"
 description = "序邮 (OrdenMail) — 面向 Windows 11 的轻量多风格桌面邮箱客户端"
 authors = ["OrdenMail"]
 edition = "2021"
@@ -23,13 +23,14 @@ window-vibrancy = "0.6"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
 tokio-rustls = "0.26"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
 rustls-pki-types = "1"
 webpki-roots = "0.26"
 futures = "0.3"
 
 # 邮件协议与解析（IMAP / SMTP / MIME / Modified UTF-7；POP3 由 tokio-rustls 轻量异步实现）
 async-imap = { version = "0.10", default-features = false, features = ["runtime-tokio"] }
-lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "smtp-transport", "builder", "hostname", "ring"] }
+lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "rustls-platform-verifier", "smtp-transport", "builder", "hostname", "ring"] }
 mail-parser = "0.10"
 utf7-imap = "0.3"
 
@@ -49,7 +50,7 @@ base64 = "0.22"
 dirs = "6"
 
 # 应用内自动更新（GitHub Releases API 查询、流式下载、系统代理适配与 SHA-256 校验）
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "stream", "http2", "system-proxy"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "rustls-tls-native-roots", "json", "stream", "http2", "system-proxy"] }
 sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]

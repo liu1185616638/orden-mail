@@ -79,18 +79,40 @@ pub async fn connect_tcp(host: &str, port: u16) -> AppResult<TcpStream> {
     .map_err(|e| AppError::Protocol(format!("无法连接到 {host}:{port}：{e}")))
 }
 
-/// 将已建立的 TCP 连接升级为 Rustls TLS 连接（内置 webpki 根证书，支持隐式 TLS 与 STARTTLS/STLS）
-pub async fn upgrade_tls(tcp: TcpStream, host: &str, port: u16) -> AppResult<TlsStream<TcpStream>> {
-    let mut root_store = rustls::RootCertStore::empty();
-    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+/// 构建基于操作系统原生证书链验证器（Windows CryptoAPI / macOS Security / Linux）的 Rustls 客户端配置：
+/// - 完整信任 Windows 系统受信任根证书（含企业内网防火墙 / SSL 审计代理 CA 与国内 CA）；
+/// - 自动补全缺失的中间证书链（系统 CA 库 + AIA 补全），彻底解决企业内网连接 163/QQ/自建邮箱报 UnknownIssuer；
+/// - 仅在极罕见系统证书验证器初始化失败时降级回内置 webpki-roots。
+pub fn build_tls_client_config(enable_http_alpn: bool) -> AppResult<rustls::ClientConfig> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| AppError::Protocol(format!("TLS 协议初始化失败：{e}")))?;
 
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|e| AppError::Protocol(format!("TLS 协议初始化失败：{e}")))?
-    .with_root_certificates(root_store)
-    .with_no_client_auth();
+    let mut config = match rustls_platform_verifier::Verifier::new(provider) {
+        Ok(verifier) => builder
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(verifier))
+            .with_no_client_auth(),
+        Err(_) => {
+            // 系统证书验证器不可用时回退至静态 Mozilla 根证书集
+            let mut root_store = rustls::RootCertStore::empty();
+            root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            builder
+                .with_root_certificates(root_store)
+                .with_no_client_auth()
+        }
+    };
+
+    if enable_http_alpn {
+        config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    }
+    Ok(config)
+}
+
+/// 将已建立的 TCP 连接升级为 Rustls TLS 连接（走系统原生证书验证器，支持隐式 TLS 与 STARTTLS/STLS）
+pub async fn upgrade_tls(tcp: TcpStream, host: &str, port: u16) -> AppResult<TlsStream<TcpStream>> {
+    let config = build_tls_client_config(false)?;
     let connector = TlsConnector::from(Arc::new(config));
     let server_name = ServerName::try_from(host.to_string())
         .map_err(|_| AppError::Protocol(format!("无效的主机名：{host}")))?;
@@ -775,5 +797,14 @@ mod tests {
         let resolved = resolve_legacy_cid_images(html, &[att]).expect("应自动还原旧邮件 cid 图片");
         assert!(resolved.contains("data:image/png;base64,"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn builds_platform_verified_tls_config() {
+        let mail_cfg = build_tls_client_config(false).expect("邮件 TLS 配置应初始化成功");
+        assert!(mail_cfg.alpn_protocols.is_empty());
+
+        let http_cfg = build_tls_client_config(true).expect("更新 HTTP TLS 配置应初始化成功");
+        assert_eq!(http_cfg.alpn_protocols, vec![b"h2".to_vec(), b"http/1.1".to_vec()]);
     }
 }

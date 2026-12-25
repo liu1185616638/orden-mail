@@ -1,7 +1,7 @@
 {
   "name": "orden-mail",
   "private": true,
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "序邮 (OrdenMail) — 面向 Windows 11 的多风格轻量邮箱客户端",
   "type": "module",
   "scripts": {

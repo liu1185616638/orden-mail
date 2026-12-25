@@ -48,13 +48,17 @@ struct GithubRelease {
     assets: Vec<GithubAsset>,
 }
 
-/// 构造带超时与规范 User-Agent 的 HTTP 客户端（复用 rustls + webpki 根证书）
+/// 构造带超时与规范 User-Agent 的 HTTP 客户端（使用操作系统原生证书链验证器，兼容企业内网代理根证书）
 fn build_http_client(timeout_secs: u64) -> AppResult<reqwest::Client> {
     let user_agent = format!("OrdenMail/{CURRENT_VERSION} (+https://github.com/{GITHUB_OWNER}/{GITHUB_REPO})");
-    reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .user_agent(user_agent)
         .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(timeout_secs))
+        .timeout(Duration::from_secs(timeout_secs));
+    if let Ok(tls_cfg) = crate::protocol::build_tls_client_config(true) {
+        builder = builder.use_preconfigured_tls(tls_cfg);
+    }
+    builder
         .build()
         .map_err(|e| AppError::Update(format!("初始化更新 HTTP 客户端失败：{e}")))
 }
