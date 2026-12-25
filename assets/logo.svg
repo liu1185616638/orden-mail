@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="序邮 OrdenMail Logo">
+  <defs>
+    <!-- 主背景渐变：Windows 11 温润瓷蓝至深靛，兼顾浅/深桌面壁纸辨识度 -->
+    <linearGradient id="bgGrad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4380FF" />
+      <stop offset="52%" stop-color="#2558D9" />
+      <stop offset="100%" stop-color="#193B9E" />
+    </linearGradient>
+    <!-- 顶部微弱天光高光 -->
+    <radialGradient id="topGlow" cx="256" cy="96" r="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <!-- 底层与中层叠笺渐变：体现「序」的层叠秩序感 -->
+    <linearGradient id="sheetBack" x1="140" y1="112" x2="372" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46" />
+      <stop offset="100%" stop-color="#DCE8FF" stop-opacity="0.34" />
+    </linearGradient>
+    <linearGradient id="sheetMid" x1="116" y1="156" x2="396" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#E6EEFF" stop-opacity="0.60" />
+    </linearGradient>
+    <!-- 前景主信封表面 -->
+    <linearGradient id="envBody" x1="96" y1="208" x2="416" y2="408" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E8F0FF" />
+    </linearGradient>
+    <!-- 主信封折痕柔和投影 -->
+    <linearGradient id="flapGrad" x1="256" y1="210" x2="256" y2="332" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D4E2FF" />
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0E2366" flood-opacity="0.28" />
+    </filter>
+    <filter id="flapShadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#1E3F9F" flood-opacity="0.16" />
+    </filter>
+  </defs>
+
+  <!-- 外层圆角方形底板（对齐 Windows 11 应用图标安全边距与 22% 圆角率） -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)" />
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#topGlow)" />
+  <rect x="26" y="26" width="460" height="460" rx="106" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="4" />
+
+  <!-- 三层有序信笺：后排层（代表多账号归并、秩序井然） -->
+  <rect x="148" y="114" width="216" height="128" rx="24" fill="url(#sheetBack)" />
+  <!-- 中排层 -->
+  <rect x="120" y="156" width="272" height="148" rx="26" fill="url(#sheetMid)" />
+
+  <!-- 前景主信封 -->
+  <g filter="url(#softShadow)">
+    <rect x="92" y="202" width="328" height="210" rx="32" fill="url(#envBody)" />
+    <!-- 底部内折微阴影三角形，增加立体温润感 -->
+    <path d="M108 396 L256 292 L404 396 C398 406 388 412 376 412 L136 412 C124 412 114 406 108 396 Z" fill="#C9DBFF" fill-opacity="0.34" />
+    <!-- 上方 V 形信封盖折线 -->
+    <path d="M102 222 C106 209 118 202 132 202 L380 202 C394 202 406 209 410 222 L272 318 C262 325 250 325 240 318 Z"
+          fill="url(#flapGrad)" filter="url(#flapShadow)" />
+    <!-- 清晰收口的 V 形蓝线（16px 托盘小图标下依然锋利易辨） -->
+    <path d="M126 232 L245 314 C252 319 260 319 267 314 L386 232"
+          fill="none" stroke="#2558D9" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.22" />
+  </g>
+</svg>

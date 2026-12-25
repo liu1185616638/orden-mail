@@ -1,0 +1,59 @@
+[package]
+name = "orden-mail"
+version = "0.1.0"
+description = "序邮 (OrdenMail) — 面向 Windows 11 的轻量多风格桌面邮箱客户端"
+authors = ["OrdenMail"]
+edition = "2021"
+
+[lib]
+name = "orden_mail_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Tauri v2 核心（开启系统托盘与 PNG 图标解码）
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+window-vibrancy = "0.6"
+
+# 异步运行时与 TLS 网络
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio-rustls = "0.26"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1"
+webpki-roots = "0.26"
+futures = "0.3"
+
+# 邮件协议与解析（IMAP / SMTP / MIME / Modified UTF-7；POP3 由 tokio-rustls 轻量异步实现）
+async-imap = { version = "0.10", default-features = false, features = ["runtime-tokio"] }
+lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "smtp-transport", "builder", "hostname", "ring"] }
+mail-parser = "0.10"
+utf7-imap = "0.3"
+
+# 本地存储（bundled 内置 SQLite，支持 FTS5 trigram 中文子串检索）
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Windows 系统凭据管理器（绝不明文落盘授权码/密码）
+keyring = { version = "3", features = ["windows-native"] }
+
+# 通用工具
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+base64 = "0.22"
+dirs = "6"
+
+[target.'cfg(windows)'.dependencies]
+# 调用 Win32 DWM 原生圆角与 ShellExecuteW 打开附件（复用 Cargo.lock 已有版本）
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+

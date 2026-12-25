@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="序邮线性标志">
+  <!-- 后排叠层折边：体现「序」的秩序与多信箱聚合 -->
+  <path d="M7.5 4.5h9" />
+  <path d="M5.5 7.5h13" />
+  <!-- 前景主信封 -->
+  <rect x="3" y="10.5" width="18" height="10" rx="2.2" />
+  <path d="M3.6 11.4L11.2 16a1.6 1.6 0 0 0 1.6 0l7.6-4.6" />
+</svg>

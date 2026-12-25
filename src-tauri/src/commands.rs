@@ -1,0 +1,619 @@
+use std::path::PathBuf;
+
+use chrono::Utc;
+use tauri::{AppHandle, Emitter, Manager, State};
+use uuid::Uuid;
+
+use crate::auth;
+use crate::error::{AppError, AppResult};
+use crate::models::{
+    Account, AccountInput, AppSettings, AttachmentMeta, ComposeRequest, EmailQuery, EmailRecord,
+    FolderCounts, MailRule, OutboxItem, SyncSummary,
+};
+use crate::protocol::{imap, pop3};
+use crate::rules;
+use crate::scheduler::{refresh_tray_tooltip, send_native_notification, sync_all_accounts, AppState};
+
+#[tauri::command]
+pub fn list_accounts(state: State<'_, AppState>) -> AppResult<Vec<Account>> {
+    state.db.list_accounts()
+}
+
+#[tauri::command]
+pub fn save_account(state: State<'_, AppState>, input: AccountInput) -> AppResult<Account> {
+    if input.email.trim().is_empty() {
+        return Err(AppError::InvalidInput("邮箱地址不能为空".into()));
+    }
+    let id = input.id.unwrap_or_else(|| Uuid::new_v4().to_string());
+    let existing = state.db.get_account(&id).ok();
+    let badge: String = match input.provider.as_str() {
+        "qq" => "Q".into(),
+        "163" => "1".into(),
+        "gmail" => "G".into(),
+        _ => input
+            .name
+            .chars()
+            .next()
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "自".into()),
+    };
+    let account = Account {
+        id: id.clone(),
+        name: input.name.trim().to_string(),
+        email: input.email.trim().to_string(),
+        provider: input.provider,
+        incoming_protocol: input.incoming_protocol,
+        incoming_host: input.incoming_host.trim().to_string(),
+        incoming_port: input.incoming_port,
+        smtp_host: input.smtp_host.trim().to_string(),
+        smtp_port: input.smtp_port,
+        smtp_starttls: input.smtp_starttls,
+        username: if input.username.trim().is_empty() {
+            input.email.trim().to_string()
+        } else {
+            input.username.trim().to_string()
+        },
+        pop3_keep_on_server: input.pop3_keep_on_server,
+        color: input.color,
+        badge,
+        last_sync_at: existing.as_ref().and_then(|e| e.last_sync_at),
+        created_at: existing
+            .map(|e| e.created_at)
+            .unwrap_or_else(|| Utc::now().timestamp()),
+    };
+
+    state.db.upsert_account(&account)?;
+    // 非演示账号将授权码/密码安全保存至 Windows 凭据管理器
+    if !input.secret.trim().is_empty() && !id.starts_with("demo-") {
+        auth::save_secret(&id, input.secret.trim())?;
+    }
+    Ok(account)
+}
+
+#[tauri::command]
+pub fn delete_account(state: State<'_, AppState>, app: AppHandle, id: String) -> AppResult<()> {
+    state.db.delete_account(&id)?;
+    if !id.starts_with("demo-") {
+        let _ = auth::delete_secret(&id);
+    }
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn test_account_connection(input: AccountInput) -> AppResult<String> {
+    if input.secret.trim().is_empty() {
+        return Err(AppError::InvalidInput("请填写授权码或密码后再测试连接".into()));
+    }
+    let user = if input.username.trim().is_empty() {
+        input.email.trim()
+    } else {
+        input.username.trim()
+    };
+    if input.incoming_protocol == "pop3" {
+        pop3::test_connection(&input.incoming_host, input.incoming_port, user, input.secret.trim())
+            .await?;
+        Ok("POP3 TLS 连接与认证成功".into())
+    } else {
+        let folders = imap::test_connection(
+            &input.incoming_host,
+            input.incoming_port,
+            user,
+            input.secret.trim(),
+        )
+        .await?;
+        Ok(format!(
+            "IMAP 连接成功，识别到 {} 个文件夹（已支持中文 UTF-7 解码）",
+            folders.len()
+        ))
+    }
+}
+
+#[tauri::command]
+pub async fn sync_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<SyncSummary> {
+    Ok(sync_all_accounts(&app, &state).await)
+}
+
+#[tauri::command]
+pub fn list_emails(state: State<'_, AppState>, query: EmailQuery) -> AppResult<Vec<EmailRecord>> {
+    state.db.list_emails(&query)
+}
+
+#[tauri::command]
+pub fn folder_counts(
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+) -> AppResult<FolderCounts> {
+    state.db.folder_counts(account_id.as_deref())
+}
+
+#[tauri::command]
+pub fn set_email_flag(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    field: String,
+    value: bool,
+) -> AppResult<()> {
+    state.db.set_email_flag(&id, &field, value)?;
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn move_email(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    folder: String,
+) -> AppResult<()> {
+    state.db.move_email(&id, &folder)?;
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_email_permanent(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> AppResult<()> {
+    state.db.delete_email(&id)?;
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn mark_all_read(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+    folder: String,
+) -> AppResult<()> {
+    state.db.mark_all_read(account_id.as_deref(), &folder)?;
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+/// 发送或定时发送邮件：写入本地 Outbox 队列（撤销延迟或定时投递）
+#[tauri::command]
+pub fn submit_email(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    req: ComposeRequest,
+) -> AppResult<EmailRecord> {
+    let account = state.db.get_account(&req.account_id)?;
+    let settings = state.db.load_settings().unwrap_or_default();
+    let now = Utc::now().timestamp();
+    let is_scheduled = req.scheduled_at.is_some();
+    let execute_at = req
+        .scheduled_at
+        .unwrap_or_else(|| now + settings.undo_seconds as i64);
+
+    let email_id = Uuid::new_v4().to_string();
+    let msg_id = format!("<{}@ordenmail.local>", Uuid::new_v4());
+    let thread_id = crate::threading::resolve_thread_id(
+        Some(&msg_id),
+        req.in_reply_to.as_deref(),
+        req.references_header.as_deref(),
+        &req.subject,
+        |mid| state.db.find_thread_by_msgid(mid),
+    );
+
+    let attachments = req
+        .attachment_paths
+        .into_iter()
+        .filter_map(|p| {
+            let path = std::path::Path::new(&p);
+            let meta = std::fs::metadata(path).ok()?;
+            let filename = path.file_name()?.to_string_lossy().to_string();
+            Some(AttachmentMeta {
+                id: Uuid::new_v4().to_string(),
+                email_id: email_id.clone(),
+                filename,
+                content_type: "application/octet-stream".into(),
+                size_bytes: meta.len(),
+                local_path: Some(p),
+            })
+        })
+        .collect();
+
+    let snippet: String = req.body_text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+    let record = EmailRecord {
+        id: email_id.clone(),
+        account_id: account.id.clone(),
+        thread_id,
+        message_id: Some(msg_id),
+        in_reply_to: req.in_reply_to,
+        references_header: req.references_header,
+        folder: if is_scheduled { "scheduled" } else { "sent" }.into(),
+        subject: if req.subject.trim().is_empty() {
+            "（无主题）".into()
+        } else {
+            req.subject.trim().to_string()
+        },
+        sender_name: account.name.clone(),
+        sender_email: account.email.clone(),
+        to_addr: req.to_addr.trim().to_string(),
+        cc_addr: req.cc_addr.unwrap_or_default().trim().to_string(),
+        date_ts: now,
+        snippet,
+        body_text: req.body_text,
+        body_html: None,
+        is_unread: false,
+        is_starred: false,
+        has_remote_images: false,
+        tags: vec![],
+        scheduled_at: req.scheduled_at,
+        attachments,
+    };
+
+    state.db.insert_email(&record, None)?;
+    state.db.enqueue_outbox(&OutboxItem {
+        id: Uuid::new_v4().to_string(),
+        account_id: account.id,
+        email_id,
+        status: if is_scheduled {
+            "scheduled"
+        } else {
+            "undo_window"
+        }
+        .into(),
+        scheduled_at: execute_at,
+        retry_count: 0,
+        last_error: None,
+    })?;
+    let _ = app.emit("mail:updated", ());
+    Ok(record)
+}
+
+#[tauri::command]
+pub fn save_draft(state: State<'_, AppState>, req: ComposeRequest) -> AppResult<EmailRecord> {
+    let account = state.db.get_account(&req.account_id)?;
+    let now = Utc::now().timestamp();
+    let id = Uuid::new_v4().to_string();
+    let snippet: String = req.body_text.chars().take(120).collect();
+    let record = EmailRecord {
+        id: id.clone(),
+        account_id: account.id,
+        thread_id: format!("thr:draft-{id}"),
+        message_id: None,
+        in_reply_to: req.in_reply_to,
+        references_header: req.references_header,
+        folder: "drafts".into(),
+        subject: if req.subject.trim().is_empty() {
+            "（无主题草稿）".into()
+        } else {
+            req.subject.trim().to_string()
+        },
+        sender_name: account.name,
+        sender_email: account.email,
+        to_addr: req.to_addr,
+        cc_addr: req.cc_addr.unwrap_or_default(),
+        date_ts: now,
+        snippet,
+        body_text: req.body_text,
+        body_html: None,
+        is_unread: false,
+        is_starred: false,
+        has_remote_images: false,
+        tags: vec![],
+        scheduled_at: None,
+        attachments: vec![],
+    };
+    state.db.insert_email(&record, None)?;
+    Ok(record)
+}
+
+#[tauri::command]
+pub fn cancel_outbox_email(
+    state: State<'_, AppState>,
+    email_id: String,
+) -> AppResult<Option<EmailRecord>> {
+    state.db.cancel_outbox_by_email(&email_id)
+}
+
+#[tauri::command]
+pub fn send_scheduled_now(state: State<'_, AppState>, email_id: String) -> AppResult<()> {
+    state
+        .db
+        .expedite_outbox_by_email(&email_id, Utc::now().timestamp())
+}
+
+// ---------------- 本地过滤规则 ----------------
+
+#[tauri::command]
+pub fn list_rules(state: State<'_, AppState>) -> AppResult<Vec<MailRule>> {
+    state.db.list_rules()
+}
+
+#[tauri::command]
+pub fn save_rule(state: State<'_, AppState>, mut rule: MailRule) -> AppResult<MailRule> {
+    if rule.id.trim().is_empty() {
+        rule.id = Uuid::new_v4().to_string();
+    }
+    state.db.upsert_rule(&rule)?;
+    Ok(rule)
+}
+
+#[tauri::command]
+pub fn delete_rule(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    state.db.delete_rule(&id)
+}
+
+#[tauri::command]
+pub fn run_rules_now(state: State<'_, AppState>) -> AppResult<usize> {
+    let active_rules = state.db.list_rules()?;
+    let inbox = state.db.list_emails(&EmailQuery {
+        folder: Some("inbox".into()),
+        ..Default::default()
+    })?;
+    let mut changed_count = 0;
+    for mut email in inbox {
+        let outcome = rules::apply_rules(&mut email, &active_rules);
+        if outcome.changed {
+            state.db.update_email_metadata(&email)?;
+            changed_count += 1;
+        }
+    }
+    Ok(changed_count)
+}
+
+// ---------------- 设置、窗口材质、通知与演示数据 ----------------
+
+#[tauri::command]
+pub fn load_settings(state: State<'_, AppState>) -> AppResult<AppSettings> {
+    state.db.load_settings()
+}
+
+#[tauri::command]
+pub fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: AppSettings,
+) -> AppResult<()> {
+    state.db.save_settings(&settings)?;
+    apply_window_material(&app, &settings.material, &settings.theme);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn preview_native_notification(app: AppHandle) -> AppResult<()> {
+    send_native_notification(&app, "序邮 · 新邮件提醒", "Windows 原生通知通道工作正常");
+    Ok(())
+}
+
+#[tauri::command]
+pub fn seed_demo_data(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    state.db.seed_demo_data()?;
+    refresh_tray_tooltip(&app, &state.db);
+    Ok(())
+}
+
+/// 确保附件在本地磁盘存在；演示账号的示例附件按需生成一份真实可读文件
+fn ensure_attachment_file(state: &AppState, attachment_id: &str) -> AppResult<PathBuf> {
+    let att = state.db.get_attachment(attachment_id)?;
+    if let Some(ref p) = att.local_path {
+        let path = PathBuf::from(p);
+        if path.exists() {
+            return Ok(path);
+        }
+    }
+
+    // 若属于演示账号的示例附件，在本地附件目录生成真实文件便于直接点击预览
+    let email = state.db.get_email(&att.email_id)?;
+    if email.account_id.starts_with("demo-") {
+        let demo_dir = state.attachments_dir.join("demo");
+        std::fs::create_dir_all(&demo_dir)?;
+        let safe_name = att
+            .filename
+            .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+        let path = demo_dir.join(&safe_name);
+        if !path.exists() {
+            if safe_name.to_lowercase().ends_with(".pdf") {
+                std::fs::write(&path, build_demo_pdf_bytes(&att.filename))?;
+            } else {
+                let text = format!(
+                    "序邮 (OrdenMail) 示例附件：{}\n所属邮件：{}\n\n接入真实邮箱账号后，此处将直接打开接收到的原始附件文件。",
+                    att.filename, email.subject
+                );
+                std::fs::write(&path, text)?;
+            }
+        }
+        let path_str = path.to_string_lossy().to_string();
+        let _ = state.db.update_attachment_path(&att.id, &path_str);
+        return Ok(path);
+    }
+
+    Err(AppError::NotFound(format!(
+        "附件「{}」的本地缓存文件不存在，请尝试重新同步该邮件",
+        att.filename
+    )))
+}
+
+/// 生成一份偏移量严格正确的极简标准 PDF 1.4 字节流（Edge / Acrobat 均可直接打开）
+fn build_demo_pdf_bytes(filename: &str) -> Vec<u8> {
+    let safe_ascii: String = filename
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || "._- ".contains(c) { c } else { '_' })
+        .collect();
+    let stream_body = format!(
+        "BT\n/F1 20 Tf\n72 740 Td\n(OrdenMail QuickStart Attachment) Tj\n0 -32 Td\n/F1 12 Tf\n(File: {safe_ascii}) Tj\n0 -22 Td\n(This is a demo PDF generated locally by OrdenMail.) Tj\n0 -22 Td\n(Real IMAP/POP3 attachments open directly from your local cache.) Tj\nET\n"
+    );
+    let objects = [
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".to_string(),
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n".to_string(),
+        "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n".to_string(),
+        format!(
+            "5 0 obj\n<< /Length {} >>\nstream\n{}endstream\nendobj\n",
+            stream_body.len(),
+            stream_body
+        ),
+    ];
+
+    let mut out = Vec::new();
+    out.extend_from_slice(b"%PDF-1.4\n");
+    let mut offsets = Vec::with_capacity(objects.len());
+    for obj in &objects {
+        offsets.push(out.len());
+        out.extend_from_slice(obj.as_bytes());
+    }
+    let xref_offset = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for off in offsets {
+        out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+/// 使用系统默认关联程序直接打开本地附件
+#[tauri::command]
+pub fn open_attachment(state: State<'_, AppState>, attachment_id: String) -> AppResult<()> {
+    let path = ensure_attachment_file(&state, &attachment_id)?;
+    open_path_in_os(&path)
+}
+
+/// 在 Windows 资源管理器中打开并高亮选中该附件
+#[tauri::command]
+pub fn reveal_attachment(state: State<'_, AppState>, attachment_id: String) -> AppResult<()> {
+    let path = ensure_attachment_file(&state, &attachment_id)?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(format!("/select,{}", path.display()))
+            .spawn()?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
+/// 将附件另存为至用户指定目标路径
+#[tauri::command]
+pub fn save_attachment_as(
+    state: State<'_, AppState>,
+    attachment_id: String,
+    dest_path: String,
+) -> AppResult<()> {
+    let src = ensure_attachment_file(&state, &attachment_id)?;
+    std::fs::copy(&src, &dest_path)?;
+    Ok(())
+}
+
+/// Windows 原生 ShellExecuteW 打开文件（不闪控制台窗口、支持中文与空格路径）
+fn open_path_in_os(path: &std::path::Path) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+        let op: Vec<u16> = "open\0".encode_utf16().collect();
+        let file: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let code = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                op.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            ) as isize
+        };
+        if code <= 32 {
+            return Err(AppError::Io(std::io::Error::other(format!(
+                "无法调用系统关联程序打开附件（错误码：{code}）"
+            ))));
+        }
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
+/// 在 Windows 11 上应用 DWM 原生圆角裁剪、WebView2 透明背景与 Mica / Acrylic 材质
+pub fn apply_window_material(app: &AppHandle, material: &str, theme: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWCP_ROUND, DWMWA_WINDOW_CORNER_PREFERENCE,
+        };
+
+        if let Some(window) = app.get_webview_window("main") {
+            let dark = theme == "dark";
+            // 1. 启用 Windows 11 DWM 原生圆角裁剪，消除 CSS border-radius 露出的四角白边
+            if let Ok(hwnd) = window.hwnd() {
+                unsafe {
+                    let pref = DWMWCP_ROUND;
+                    let _ = DwmSetWindowAttribute(
+                        hwnd.0 as _,
+                        DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                        &pref as *const _ as *const _,
+                        std::mem::size_of_val(&pref) as u32,
+                    );
+                }
+            }
+
+            // 2. 重置旧材质并显式设置 WebView2 背景色，避免默认白底闪烁或残留在边角
+            let _ = window_vibrancy::clear_mica(&window);
+            let _ = window_vibrancy::clear_acrylic(&window);
+
+            match material {
+                "mica" => {
+                    let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                    if window_vibrancy::apply_mica(&window, Some(dark)).is_err() {
+                        let color = if dark { (22, 26, 35, 200) } else { (240, 244, 250, 200) };
+                        let _ = window_vibrancy::apply_acrylic(&window, Some(color));
+                    }
+                }
+                "acrylic" => {
+                    let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+                    let color = if dark { (22, 26, 35, 160) } else { (242, 246, 252, 160) };
+                    let _ = window_vibrancy::apply_acrylic(&window, Some(color));
+                }
+                _ => {
+                    let bg = if dark {
+                        tauri::window::Color(23, 26, 33, 255)
+                    } else {
+                        tauri::window::Color(238, 241, 246, 255)
+                    };
+                    let _ = window.set_background_color(Some(bg));
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (app, material, theme);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builds_valid_minimal_pdf_structure() {
+        let bytes = build_demo_pdf_bytes("OrdenMail_QuickStart.pdf");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.starts_with("%PDF-1.4\n"));
+        assert!(text.contains("xref\n0 6\n"));
+        assert!(text.ends_with("%%EOF\n"));
+    }
+}

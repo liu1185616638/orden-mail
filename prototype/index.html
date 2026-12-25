@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-style="fluent" data-material="mica" data-density="comfortable" data-window="framed" data-size="l" data-mobile-view="list">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>序邮 (OrdenMail) — 多风格纯净邮箱原型 v0.3</title>
+  <style>
+    /* =====================================================================
+     * 1. 六大设计规范基础令牌（HIG / M3 / Fluent 2 / Carbon / Atlassian / Ant）
+     * ===================================================================== */
+    :root {
+      --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+      --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+
+      /* 统一间距令牌：Atlassian 命名 × Carbon 阶梯 × Fluent 4px 基数 */
+      --space-0: 0px;
+      --space-025: 2px;
+      --space-050: 4px;
+      --space-075: 6px;
+      --space-100: 8px;
+      --space-150: 12px;
+      --space-200: 16px;
+      --space-250: 20px;
+      --space-300: 24px;
+      --space-400: 32px;
+      --space-500: 40px;
+      --space-600: 48px;
+      --space-800: 64px;
+
+      /* Ant Design 24 栏栅格 */
+      --grid-gutter: var(--space-200);
+      --grid-margin: var(--space-200);
+
+      /* 圆角体系（对齐 4px 基数；各风格可微调） */
+      --radius-window: 12px;
+      --radius-card: 12px;
+      --radius-item: 8px;
+      --radius-sm: 6px;
+      --radius-pill: 999px;
+
+      --ease-fluent: cubic-bezier(0.2, 0, 0, 1);
+      --dur-fast: 140ms;
+      --dur-med: 220ms;
+
+      /* 骨架尺寸（全 8px 整数倍） */
+      --titlebar-h: var(--space-500); /* 40px */
+      --toolbar-h: var(--space-600);  /* 48px */
+      --sidebar-w: 240px;
+      --rail-w: var(--space-800);     /* 64px */
+      --list-w: 360px;
+      --support-w: 280px;
+
+      /* 密度令牌 */
+      --mail-py: var(--space-150);
+      --mail-px: var(--space-150);
+      --mail-pl: var(--space-200);
+      --mail-gap: var(--space-050);
+
+      /* 语义状态色 */
+      --ok: #198754;
+      --ok-soft: rgba(25, 135, 84, 0.12);
+      --warn: #b45309;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(217, 119, 6, 0.28);
+      --star: #e59819;
+      --danger: #c63a3a;
+      --danger-soft: rgba(198, 58, 58, 0.12);
+
+      /* 浅色通用中性色 */
+      --text-primary: #181c24;
+      --text-secondary: #4e5666;
+      --text-tertiary: #757e90;
+      --hairline: rgba(15, 23, 42, 0.08);
+      --hairline-strong: rgba(15, 23, 42, 0.14);
+      --hover-bg: rgba(15, 23, 42, 0.045);
+      --active-bg: rgba(255, 255, 255, 0.94);
+      --input-bg: rgba(255, 255, 255, 0.74);
+      --input-focus-bg: rgba(255, 255, 255, 0.98);
+      --kbd-bg: rgba(15, 23, 42, 0.055);
+      --scrim: rgba(15, 23, 42, 0.22);
+      --grid-guide: rgba(220, 53, 69, 0.075);
+      --grid-guide-edge: rgba(220, 53, 69, 0.22);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 22px 60px rgba(15, 23, 42, 0.20), 0 2px 8px rgba(15, 23, 42, 0.08);
+      --glass-blur: blur(36px) saturate(145%);
+      --flyout-blur: blur(24px) saturate(160%);
+
+      /* 默认风格 ① 瓷蓝（Fluent Blue · 浅色） */
+      --accent: #2558d9;
+      --accent-btn: #2558d9;
+      --accent-btn-hover: #1d49b8;
+      --accent-soft: rgba(37, 88, 217, 0.10);
+      --accent-soft-strong: rgba(37, 88, 217, 0.16);
+      --accent-text: #1c47b8;
+      --selected-ring: rgba(37, 88, 217, 0.28);
+      --brand-grad: linear-gradient(140deg, #3b72f6, #2558d9);
+      --wallpaper:
+        radial-gradient(ellipse 900px 620px at 14% 16%, rgba(169, 200, 255, 0.85), transparent 62%),
+        radial-gradient(ellipse 780px 560px at 84% 18%, rgba(202, 210, 255, 0.72), transparent 60%),
+        radial-gradient(ellipse 900px 640px at 66% 90%, rgba(182, 224, 240, 0.78), transparent 64%),
+        linear-gradient(135deg, #dce6f5 0%, #e7e9f4 48%, #dbeaf1 100%);
+      --shell-bg: rgba(236, 240, 248, 0.74);
+      --shell-border: rgba(255, 255, 255, 0.78);
+      --shell-ring: rgba(15, 23, 42, 0.11);
+      --shell-shadow: 0 28px 80px rgba(24, 39, 75, 0.22), 0 4px 16px rgba(24, 39, 75, 0.08);
+      --sidebar-bg: rgba(234, 239, 247, 0.42);
+      --list-bg: rgba(255, 255, 255, 0.56);
+      --reader-bg: rgba(255, 255, 255, 0.92);
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --card-subtle: rgba(244, 246, 250, 0.86);
+      --flyout-bg: rgba(252, 253, 255, 0.90);
+    }
+
+    /* 深色通用中性色 */
+    :root[data-theme="dark"] {
+      --text-primary: #eef1f7;
+      --text-secondary: #b0b9ca;
+      --text-tertiary: #80899d;
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.28);
+      --star: #fbbf24;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.15);
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --hover-bg: rgba(255, 255, 255, 0.06);
+      --active-bg: rgba(255, 255, 255, 0.10);
+      --input-bg: rgba(18, 22, 30, 0.56);
+      --input-focus-bg: rgba(20, 25, 34, 0.92);
+      --kbd-bg: rgba(255, 255, 255, 0.085);
+      --scrim: rgba(0, 0, 0, 0.48);
+      --grid-guide: rgba(127, 166, 255, 0.08);
+      --grid-guide-edge: rgba(127, 166, 255, 0.25);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.40), 0 1px 3px rgba(0, 0, 0, 0.25);
+      --shadow-lg: 0 26px 70px rgba(0, 0, 0, 0.58), 0 2px 10px rgba(0, 0, 0, 0.32);
+
+      /* 瓷蓝深色 */
+      --accent: #7fa6ff;
+      --accent-btn: #3b6cf5;
+      --accent-btn-hover: #4e7cf7;
+      --accent-soft: rgba(127, 166, 255, 0.16);
+      --accent-soft-strong: rgba(127, 166, 255, 0.24);
+      --accent-text: #9dbbff;
+      --selected-ring: rgba(127, 166, 255, 0.34);
+      --wallpaper:
+        radial-gradient(ellipse 900px 620px at 14% 14%, rgba(44, 78, 168, 0.45), transparent 62%),
+        radial-gradient(ellipse 760px 520px at 88% 18%, rgba(64, 70, 148, 0.38), transparent 60%),
+        radial-gradient(ellipse 960px 640px at 56% 92%, rgba(22, 92, 122, 0.34), transparent 64%),
+        linear-gradient(135deg, #0d121d 0%, #121724 50%, #0e1720 100%);
+      --shell-bg: rgba(22, 26, 35, 0.82);
+      --shell-border: rgba(255, 255, 255, 0.12);
+      --shell-ring: rgba(0, 0, 0, 0.55);
+      --shell-shadow: 0 32px 90px rgba(0, 0, 0, 0.62), 0 4px 18px rgba(0, 0, 0, 0.34);
+      --sidebar-bg: rgba(18, 22, 30, 0.40);
+      --list-bg: rgba(28, 32, 42, 0.56);
+      --reader-bg: rgba(31, 35, 45, 0.92);
+      --card-bg: rgba(36, 41, 52, 0.94);
+      --card-subtle: rgba(44, 50, 63, 0.72);
+      --flyout-bg: rgba(32, 37, 48, 0.92);
+    }
+
+    /* =====================================================================
+     * 风格 ② 纸笺（Notion Paper：暖米纸 + 陶土琥珀，适合长时间阅读）
+     * ===================================================================== */
+    :root[data-style="paper"] {
+      --accent: #a3521f;
+      --accent-btn: #a3521f;
+      --accent-btn-hover: #894318;
+      --accent-soft: rgba(163, 82, 31, 0.10);
+      --accent-soft-strong: rgba(163, 82, 31, 0.17);
+      --accent-text: #8c4519;
+      --selected-ring: rgba(163, 82, 31, 0.28);
+      --brand-grad: linear-gradient(140deg, #c26d35, #8f471a);
+      --text-primary: #2c2825;
+      --text-secondary: #5c534c;
+      --text-tertiary: #877c72;
+      --wallpaper:
+        radial-gradient(ellipse 880px 580px at 18% 18%, rgba(246, 225, 198, 0.9), transparent 62%),
+        radial-gradient(ellipse 760px 560px at 84% 22%, rgba(235, 223, 206, 0.8), transparent 60%),
+        linear-gradient(135deg, #efe8dc 0%, #f5f0e7 52%, #e9dfd1 100%);
+      --shell-bg: rgba(246, 241, 232, 0.80);
+      --sidebar-bg: rgba(239, 232, 220, 0.55);
+      --list-bg: rgba(252, 249, 243, 0.68);
+      --reader-bg: rgba(255, 253, 249, 0.95);
+      --card-bg: #fffdf9;
+      --card-subtle: rgba(244, 238, 228, 0.88);
+      --flyout-bg: rgba(253, 250, 244, 0.92);
+    }
+    :root[data-theme="dark"][data-style="paper"] {
+      --accent: #e59862;
+      --accent-btn: #b56128;
+      --accent-btn-hover: #c96f32;
+      --accent-soft: rgba(229, 152, 98, 0.16);
+      --accent-soft-strong: rgba(229, 152, 98, 0.24);
+      --accent-text: #f0b181;
+      --selected-ring: rgba(229, 152, 98, 0.34);
+      --text-primary: #f2ede6;
+      --text-secondary: #beb5ab;
+      --text-tertiary: #8d847b;
+      --wallpaper:
+        radial-gradient(ellipse 860px 600px at 18% 18%, rgba(122, 74, 38, 0.34), transparent 62%),
+        radial-gradient(ellipse 760px 520px at 84% 80%, rgba(84, 62, 46, 0.34), transparent 60%),
+        linear-gradient(135deg, #171412 0%, #1d1916 55%, #161311 100%);
+      --shell-bg: rgba(31, 27, 24, 0.84);
+      --sidebar-bg: rgba(26, 22, 19, 0.48);
+      --list-bg: rgba(37, 32, 28, 0.62);
+      --reader-bg: rgba(41, 36, 32, 0.94);
+      --card-bg: rgba(48, 42, 37, 0.95);
+      --card-subtle: rgba(56, 49, 43, 0.76);
+      --flyout-bg: rgba(42, 37, 33, 0.94);
+    }
+
+    /* =====================================================================
+     * 风格 ③ 松青（Nordic Sage：鼠尾草绿，沉静护眼）
+     * ===================================================================== */
+    :root[data-style="sage"] {
+      --accent: #1d6f5c;
+      --accent-btn: #1d6f5c;
+      --accent-btn-hover: #165949;
+      --accent-soft: rgba(29, 111, 92, 0.10);
+      --accent-soft-strong: rgba(29, 111, 92, 0.17);
+      --accent-text: #165949;
+      --selected-ring: rgba(29, 111, 92, 0.28);
+      --brand-grad: linear-gradient(140deg, #2a8f78, #196251);
+      --wallpaper:
+        radial-gradient(ellipse 900px 600px at 14% 16%, rgba(178, 224, 211, 0.85), transparent 62%),
+        radial-gradient(ellipse 780px 560px at 84% 22%, rgba(206, 228, 215, 0.75), transparent 60%),
+        linear-gradient(135deg, #dceae5 0%, #e7f0ec 50%, #dbe8e4 100%);
+      --shell-bg: rgba(235, 244, 240, 0.76);
+      --sidebar-bg: rgba(226, 238, 233, 0.48);
+      --list-bg: rgba(251, 254, 253, 0.60);
+      --reader-bg: rgba(255, 255, 255, 0.93);
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --card-subtle: rgba(239, 246, 243, 0.86);
+      --flyout-bg: rgba(248, 253, 251, 0.90);
+    }
+    :root[data-theme="dark"][data-style="sage"] {
+      --accent: #5ec9ae;
+      --accent-btn: #217e68;
+      --accent-btn-hover: #28947a;
+      --accent-soft: rgba(94, 201, 174, 0.15);
+      --accent-soft-strong: rgba(94, 201, 174, 0.24);
+      --accent-text: #7ed9c2;
+      --selected-ring: rgba(94, 201, 174, 0.34);
+      --wallpaper:
+        radial-gradient(ellipse 900px 620px at 14% 16%, rgba(25, 96, 82, 0.44), transparent 62%),
+        radial-gradient(ellipse 800px 560px at 82% 84%, rgba(30, 72, 68, 0.40), transparent 62%),
+        linear-gradient(135deg, #0d1614 0%, #121c1a 50%, #0e1916 100%);
+      --shell-bg: rgba(20, 29, 27, 0.82);
+      --sidebar-bg: rgba(15, 23, 21, 0.44);
+      --list-bg: rgba(25, 36, 33, 0.58);
+      --reader-bg: rgba(29, 40, 37, 0.92);
+      --card-bg: rgba(34, 47, 43, 0.94);
+      --card-subtle: rgba(41, 56, 52, 0.72);
+      --flyout-bg: rgba(28, 39, 36, 0.92);
+    }
+
+    /* =====================================================================
+     * 风格 ④ 曜石（Graphite Mono：锐利中性石墨极简，偏 Linear 秩序感）
+     * ===================================================================== */
+    :root[data-style="graphite"] {
+      --accent: #27272a;
+      --accent-btn: #27272a;
+      --accent-btn-hover: #3f3f46;
+      --accent-soft: rgba(39, 39, 42, 0.08);
+      --accent-soft-strong: rgba(39, 39, 42, 0.14);
+      --accent-text: #18181b;
+      --selected-ring: rgba(39, 39, 42, 0.24);
+      --brand-grad: linear-gradient(140deg, #3f3f46, #18181b);
+      --radius-card: 8px;
+      --radius-item: 6px;
+      --radius-sm: 4px;
+      --wallpaper:
+        radial-gradient(ellipse 900px 620px at 50% 0%, rgba(212, 212, 216, 0.65), transparent 62%),
+        linear-gradient(135deg, #e4e4e7 0%, #ededf0 52%, #dfdfe4 100%);
+      --shell-bg: rgba(244, 244, 246, 0.84);
+      --sidebar-bg: rgba(235, 235, 238, 0.56);
+      --list-bg: rgba(250, 250, 251, 0.74);
+      --reader-bg: rgba(255, 255, 255, 0.96);
+      --card-bg: #ffffff;
+      --card-subtle: #f4f4f6;
+      --flyout-bg: rgba(252, 252, 253, 0.94);
+    }
+    :root[data-theme="dark"][data-style="graphite"] {
+      --accent: #e4e4e7;
+      --accent-btn: #52525b;
+      --accent-btn-hover: #63636e;
+      --accent-soft: rgba(255, 255, 255, 0.11);
+      --accent-soft-strong: rgba(255, 255, 255, 0.18);
+      --accent-text: #f4f4f5;
+      --selected-ring: rgba(255, 255, 255, 0.24);
+      --wallpaper:
+        radial-gradient(ellipse 900px 600px at 50% 0%, rgba(63, 63, 70, 0.34), transparent 62%),
+        linear-gradient(135deg, #09090b 0%, #111114 55%, #0b0b0d 100%);
+      --shell-bg: rgba(20, 20, 23, 0.86);
+      --sidebar-bg: rgba(14, 14, 17, 0.56);
+      --list-bg: rgba(24, 24, 28, 0.70);
+      --reader-bg: rgba(28, 28, 32, 0.95);
+      --card-bg: rgba(34, 34, 39, 0.96);
+      --card-subtle: rgba(42, 42, 48, 0.78);
+      --flyout-bg: rgba(28, 28, 32, 0.94);
+    }
+
+    /* =====================================================================
+     * 风格 ⑤ 绯陶（Editorial Rose：暖灰豆沙绯红，典雅杂志风）
+     * ===================================================================== */
+    :root[data-style="rose"] {
+      --accent: #9e3750;
+      --accent-btn: #9e3750;
+      --accent-btn-hover: #842b41;
+      --accent-soft: rgba(158, 55, 80, 0.10);
+      --accent-soft-strong: rgba(158, 55, 80, 0.16);
+      --accent-text: #842b41;
+      --selected-ring: rgba(158, 55, 80, 0.28);
+      --brand-grad: linear-gradient(140deg, #be4d68, #8d2c44);
+      --wallpaper:
+        radial-gradient(ellipse 880px 600px at 14% 18%, rgba(242, 206, 214, 0.88), transparent 62%),
+        radial-gradient(ellipse 760px 560px at 84% 20%, rgba(232, 212, 224, 0.78), transparent 60%),
+        linear-gradient(135deg, #efe5e8 0%, #f5eef0 52%, #ebe0e4 100%);
+      --shell-bg: rgba(246, 239, 242, 0.78);
+      --sidebar-bg: rgba(238, 228, 232, 0.50);
+      --list-bg: rgba(253, 250, 251, 0.64);
+      --reader-bg: rgba(255, 254, 254, 0.95);
+      --card-bg: #fffdfe;
+      --card-subtle: rgba(245, 238, 241, 0.88);
+      --flyout-bg: rgba(253, 249, 251, 0.92);
+    }
+    :root[data-theme="dark"][data-style="rose"] {
+      --accent: #f08da4;
+      --accent-btn: #b33f5b;
+      --accent-btn-hover: #c94b69;
+      --accent-soft: rgba(240, 141, 164, 0.15);
+      --accent-soft-strong: rgba(240, 141, 164, 0.24);
+      --accent-text: #f5a9ba;
+      --selected-ring: rgba(240, 141, 164, 0.34);
+      --wallpaper:
+        radial-gradient(ellipse 880px 600px at 16% 18%, rgba(128, 42, 66, 0.38), transparent 62%),
+        radial-gradient(ellipse 760px 540px at 82% 80%, rgba(88, 44, 72, 0.36), transparent 62%),
+        linear-gradient(135deg, #161013 0%, #1d1418 54%, #151013 100%);
+      --shell-bg: rgba(30, 23, 26, 0.84);
+      --sidebar-bg: rgba(24, 18, 21, 0.46);
+      --list-bg: rgba(37, 29, 32, 0.62);
+      --reader-bg: rgba(41, 33, 36, 0.93);
+      --card-bg: rgba(48, 38, 42, 0.95);
+      --card-subtle: rgba(56, 45, 50, 0.75);
+      --flyout-bg: rgba(41, 33, 36, 0.94);
+    }
+
+    /* 材质叠加：Acrylic 更通透 / Solid 纯净不透明 */
+    :root[data-material="acrylic"] {
+      --glass-blur: blur(24px) saturate(185%);
+      --shell-bg: color-mix(in srgb, var(--card-bg) 52%, transparent);
+      --sidebar-bg: color-mix(in srgb, var(--card-subtle) 28%, transparent);
+      --list-bg: color-mix(in srgb, var(--card-bg) 44%, transparent);
+      --reader-bg: color-mix(in srgb, var(--card-bg) 80%, transparent);
+    }
+    :root[data-material="solid"] {
+      --glass-blur: none;
+      --shell-bg: var(--card-subtle);
+      --sidebar-bg: var(--card-subtle);
+      --list-bg: color-mix(in srgb, var(--card-bg) 70%, var(--card-subtle));
+      --reader-bg: var(--card-bg);
+    }
+
+    /* 紧凑密度 */
+    :root[data-density="compact"] {
+      --mail-py: var(--space-100);
+      --mail-px: var(--space-100);
+      --mail-pl: var(--space-200);
+      --mail-gap: var(--space-025);
+      --grid-gutter: var(--space-100);
+    }
+
+    /* =====================================================================
+     * 2. 基础重置、24 栏栅格与舞台容器
+     * ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: var(--font-sans); font-size: 13px; line-height: 20px;
+      color: var(--text-primary); background: var(--wallpaper);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+      user-select: none;
+      transition: background var(--dur-med) var(--ease-fluent);
+    }
+    button, input, textarea, select { font-family: inherit; color: inherit; outline: none; }
+    button { background: transparent; border: 0; padding: 0; cursor: pointer; }
+
+    .grid-24 { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: var(--grid-gutter); width: 100%; }
+    .grid-24.compact-gap { gap: var(--space-100); }
+    .col-4 { grid-column: span 4 / span 4; }
+    .col-6 { grid-column: span 6 / span 6; }
+    .col-8 { grid-column: span 8 / span 8; }
+    .col-10 { grid-column: span 10 / span 10; }
+    .col-12 { grid-column: span 12 / span 12; }
+    .col-14 { grid-column: span 14 / span 14; }
+    .col-16 { grid-column: span 16 / span 16; }
+    .col-18 { grid-column: span 18 / span 18; }
+    .col-20 { grid-column: span 20 / span 20; }
+    .col-24 { grid-column: span 24 / span 24; }
+    :root[data-size="m"] .col-8, :root[data-size="c"] .col-8,
+    :root[data-size="c"] .col-10, :root[data-size="c"] .col-12 { grid-column: span 24 / span 24; }
+
+    .scroll-area { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(128, 138, 158, 0.28) transparent; }
+    .scroll-area::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-area::-webkit-scrollbar-track { background: transparent; }
+    .scroll-area::-webkit-scrollbar-thumb { background: rgba(128, 138, 158, 0.26); border-radius: var(--radius-pill); }
+
+    .icon { width: 16px; height: 16px; display: inline-block; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-sm { width: 14px; height: 14px; }
+    .icon-lg { width: 20px; height: 20px; }
+    .icon-filled { fill: currentColor; }
+
+    kbd {
+      font-family: var(--font-sans); font-size: 11px; font-weight: 500; line-height: 16px;
+      padding: 0 var(--space-075); border-radius: 4px;
+      background: var(--kbd-bg); color: var(--text-tertiary); border: 1px solid var(--hairline); white-space: nowrap;
+    }
+
+    .stage {
+      height: 100vh; width: 100vw; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: var(--space-200) var(--space-300) var(--space-800);
+      transition: padding var(--dur-med) var(--ease-fluent);
+    }
+    :root[data-window="full"] .stage { padding: 0; }
+
+    .app-window {
+      width: 100%; height: 100%; max-width: 1680px; max-height: 960px;
+      border-radius: var(--radius-window);
+      background: var(--shell-bg);
+      backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--shell-border);
+      box-shadow: 0 0 0 1px var(--shell-ring), var(--shell-shadow);
+      display: flex; flex-direction: column; overflow: hidden; position: relative;
+      transition: width var(--dur-med) var(--ease-fluent), border-radius var(--dur-med) var(--ease-fluent), background var(--dur-med) var(--ease-fluent);
+    }
+    :root[data-window="full"] .app-window { max-width: none; max-height: none; border-radius: 0; border: 0; box-shadow: none; }
+    :root[data-preset="e"] .app-window { width: 960px; max-width: 100%; }
+    :root[data-preset="m"] .app-window { width: 720px; max-width: 100%; }
+    :root[data-preset="c"] .app-window { width: 420px; max-width: 100%; }
+
+    .grid-overlay {
+      position: absolute; inset: var(--titlebar-h) 0 0 0; padding: 0 var(--grid-margin);
+      display: none; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: var(--grid-gutter);
+      pointer-events: none; z-index: 35;
+    }
+    :root[data-show-grid="on"] .grid-overlay { display: grid; }
+    .grid-col-guide { background: var(--grid-guide); border-left: 1px solid var(--grid-guide-edge); border-right: 1px solid var(--grid-guide-edge); position: relative; }
+    .grid-col-guide::after { content: attr(data-col); position: absolute; top: var(--space-050); left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: var(--danger); opacity: 0.85; }
+    :root[data-theme="dark"] .grid-col-guide::after { color: var(--accent-text); }
+
+    /* 底部评审控制条（新增 5 风格色圆点） */
+    .proto-dock {
+      position: fixed; bottom: var(--space-150); left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: var(--space-075);
+      padding: var(--space-050) var(--space-100); border-radius: var(--radius-pill);
+      background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); -webkit-backdrop-filter: var(--flyout-blur);
+      border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-md);
+      font-size: 12px; color: var(--text-secondary); z-index: 45;
+      max-width: 97vw; overflow-x: auto; scrollbar-width: none;
+    }
+    .proto-dock::-webkit-scrollbar { display: none; }
+    :root[data-window="full"] .proto-dock { opacity: 0.35; }
+    :root[data-window="full"] .proto-dock:hover { opacity: 1; }
+    .proto-sep { width: 1px; height: 16px; background: var(--hairline-strong); flex-shrink: 0; }
+    .dock-seg { display: flex; background: var(--hover-bg); border-radius: var(--radius-pill); padding: var(--space-025); gap: var(--space-025); flex-shrink: 0; }
+    .dock-btn {
+      height: 24px; padding: 0 var(--space-100); border-radius: var(--radius-pill);
+      font-size: 11px; font-weight: 500; color: var(--text-secondary);
+      white-space: nowrap; display: inline-flex; align-items: center; gap: var(--space-050);
+      transition: all var(--dur-fast) var(--ease-fluent);
+    }
+    .dock-btn:hover { color: var(--text-primary); }
+    .dock-btn.active { background: var(--card-bg); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+    /* 风格圆点选择器 */
+    .style-swatch {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+    .style-card-swatch {
+      width: 24px; height: 24px; border-radius: var(--radius-sm); flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    }
+
+    /* =====================================================================
+     * 3. 融合式无边框标题栏（40px）
+     * ===================================================================== */
+    .titlebar {
+      height: var(--titlebar-h); display: grid; grid-template-columns: auto 1fr auto;
+      align-items: center; gap: var(--space-100); padding-left: var(--space-100);
+      flex-shrink: 0; border-bottom: 1px solid var(--hairline); position: relative; z-index: 20;
+    }
+    .tb-left { display: flex; align-items: center; gap: var(--space-100); min-width: 0; }
+    .brand { display: flex; align-items: center; gap: var(--space-100); font-weight: 600; font-size: 13px; white-space: nowrap; }
+    .brand-mark { width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--brand-grad); display: grid; place-items: center; color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28); flex-shrink: 0; }
+    .brand-sub { font-size: 11px; font-weight: 400; color: var(--text-tertiary); }
+    :root[data-size="m"] .brand-sub, :root[data-size="c"] .brand-sub { display: none; }
+
+    .tb-center { display: flex; justify-content: center; min-width: 0; }
+    .search-trigger {
+      width: 100%; max-width: 440px; height: 28px; border-radius: var(--radius-sm);
+      background: var(--input-bg); border: 1px solid var(--hairline);
+      display: flex; align-items: center; gap: var(--space-100); padding: 0 var(--space-100);
+      font-size: 12px; color: var(--text-tertiary); cursor: text;
+      transition: all var(--dur-fast) var(--ease-fluent);
+    }
+    .search-trigger:hover { background: var(--input-focus-bg); border-color: var(--hairline-strong); color: var(--text-secondary); }
+    .search-trigger-text { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :root[data-size="c"] .search-trigger-text, :root[data-size="c"] .search-trigger kbd { display: none; }
+    :root[data-size="c"] .search-trigger { width: 32px; justify-content: center; padding: 0; }
+
+    .tb-right { display: flex; align-items: center; height: 100%; gap: var(--space-050); }
+    .tb-tools { display: flex; align-items: center; gap: var(--space-050); padding-right: var(--space-050); }
+    .sync-pill { display: inline-flex; align-items: center; gap: var(--space-075); height: 28px; padding: 0 var(--space-100); border-radius: var(--radius-pill); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+    .sync-pill:hover { background: var(--hover-bg); color: var(--text-primary); }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); flex-shrink: 0; }
+    .sync-pill .icon { display: none; }
+    .sync-pill.syncing .sync-dot { display: none; }
+    .sync-pill.syncing .icon { display: inline-block; animation: spin 0.9s linear infinite; color: var(--accent); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    :root[data-size="m"] .sync-pill, :root[data-size="c"] .sync-pill { display: none; }
+
+    .icon-btn { width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--text-secondary); transition: background var(--dur-fast) ease, color var(--dur-fast) ease; position: relative; flex-shrink: 0; }
+    .icon-btn:hover { background: var(--hover-bg); color: var(--text-primary); }
+    .icon-btn.active { background: var(--accent-soft); color: var(--accent-text); }
+    .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+
+    .win-controls { display: flex; height: 100%; }
+    .win-btn { width: 44px; height: 100%; display: grid; place-items: center; color: var(--text-secondary); }
+    .win-btn:hover { background: var(--hover-bg); color: var(--text-primary); }
+    .win-btn.close:hover { background: #c42b1c; color: #fff; }
+    .win-btn svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.25; fill: none; }
+    :root[data-size="c"] .win-btn { width: 32px; }
+
+    /* =====================================================================
+     * 4. 多栏自适应工作区
+     * ===================================================================== */
+    .workspace { flex: 1; min-height: 0; display: flex; position: relative; }
+
+    .sidebar {
+      width: var(--sidebar-w); flex-shrink: 0; background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      padding: var(--space-150) var(--space-100) var(--space-100); gap: var(--space-150);
+      border-right: 1px solid var(--hairline);
+      transition: width var(--dur-med) var(--ease-fluent); overflow: hidden; z-index: 25;
+    }
+    :root[data-sidebar="rail"] .sidebar, :root[data-size="e"] .sidebar, :root[data-size="m"] .sidebar { width: var(--rail-w); align-items: center; }
+    :root[data-sidebar="rail"] .sidebar .hide-rail, :root[data-size="e"] .sidebar .hide-rail, :root[data-size="m"] .sidebar .hide-rail { display: none; }
+    :root[data-sidebar="rail"] .sidebar .nav-scroll, :root[data-size="e"] .sidebar .nav-scroll, :root[data-size="m"] .sidebar .nav-scroll { align-items: center; }
+    :root[data-sidebar="rail"] .sidebar .nav-item, :root[data-size="e"] .sidebar .nav-item, :root[data-size="m"] .sidebar .nav-item { width: 40px; height: 36px; padding: 0; justify-content: center; }
+    :root[data-sidebar="rail"] .sidebar .nav-count, :root[data-size="e"] .sidebar .nav-count, :root[data-size="m"] .sidebar .nav-count {
+      position: absolute; top: 2px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px;
+      font-size: 9px; line-height: 14px; background: var(--text-tertiary); color: #fff; box-shadow: 0 0 0 1.5px var(--card-bg);
+    }
+    :root[data-sidebar="rail"] .sidebar .nav-count.primary, :root[data-size="e"] .sidebar .nav-count.primary, :root[data-size="m"] .sidebar .nav-count.primary { background: var(--accent-btn); color: #fff; }
+    :root[data-sidebar="rail"] .sidebar .compose-btn, :root[data-size="e"] .sidebar .compose-btn, :root[data-size="m"] .sidebar .compose-btn { width: 40px; height: 40px; padding: 0; }
+    :root[data-sidebar="rail"] .sidebar .compose-inner, :root[data-size="e"] .sidebar .compose-inner, :root[data-size="m"] .sidebar .compose-inner { justify-content: center; padding: 0; }
+    :root[data-sidebar="rail"] .sidebar .account-trigger, :root[data-size="e"] .sidebar .account-trigger, :root[data-size="m"] .sidebar .account-trigger { width: 40px; height: 40px; padding: 0; justify-content: center; }
+
+    :root[data-size="c"] .sidebar {
+      position: absolute; top: 0; bottom: 0; left: 0; width: var(--sidebar-w);
+      transform: translateX(-100%); background: var(--flyout-bg); backdrop-filter: var(--flyout-blur);
+      box-shadow: var(--shadow-lg); transition: transform var(--dur-med) var(--ease-fluent);
+    }
+    :root[data-size="c"][data-drawer="open"] .sidebar { transform: translateX(0); }
+
+    .account-switcher { position: relative; width: 100%; display: flex; justify-content: center; }
+    .account-trigger { width: 100%; display: flex; align-items: center; gap: var(--space-100); padding: var(--space-075) var(--space-100); border-radius: var(--radius-item); background: var(--hover-bg); border: 1px solid transparent; text-align: left; }
+    .account-trigger:hover { background: var(--active-bg); border-color: var(--hairline); }
+    .acc-avatar { width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; flex-shrink: 0; }
+    .acc-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--space-025); }
+    .acc-name { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acc-email { font-size: 11px; line-height: 14px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-menu { position: absolute; top: calc(100% + var(--space-075)); left: 0; min-width: 224px; background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-lg); padding: var(--space-050); z-index: 40; display: none; flex-direction: column; gap: var(--space-025); animation: popIn 140ms var(--ease-fluent); }
+    .account-menu.open { display: flex; }
+    .acc-opt { width: 100%; display: flex; align-items: center; gap: var(--space-100); padding: var(--space-100); border-radius: var(--radius-sm); font-size: 12px; text-align: left; }
+    .acc-opt:hover { background: var(--hover-bg); }
+    .acc-opt.active { background: var(--accent-soft); color: var(--accent-text); }
+    .acc-avatar svg { width: 16px; height: 16px; }
+    .brand-mark svg { width: 16px; height: 16px; }
+    .acc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .acc-all-icon { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--accent); }
+    .menu-divider { height: 1px; background: var(--hairline); margin: var(--space-050) var(--space-075); }
+
+    .compose-btn { width: 100%; height: 36px; border-radius: var(--radius-item); background: var(--accent-btn); color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.20); transition: background var(--dur-fast) ease, transform var(--dur-fast) ease; flex-shrink: 0; }
+    .compose-btn:hover { background: var(--accent-btn-hover); transform: translateY(-0.5px); }
+    .compose-inner { display: flex; align-items: center; gap: var(--space-100); width: 100%; padding: 0 var(--space-150); }
+    .compose-btn kbd { background: rgba(255, 255, 255, 0.18); color: #fff; border-color: rgba(255, 255, 255, 0.24); margin-left: auto; }
+
+    .nav-scroll { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: var(--space-025); }
+    .nav-section-title { font-size: 11px; line-height: 16px; font-weight: 600; color: var(--text-tertiary); padding: var(--space-150) var(--space-100) var(--space-050); letter-spacing: 0.03em; }
+    .nav-item { width: 100%; height: 32px; padding: 0 var(--space-100); border-radius: var(--radius-item); display: flex; align-items: center; gap: var(--space-100); font-size: 13px; color: var(--text-secondary); position: relative; transition: background var(--dur-fast) ease, color var(--dur-fast) ease; text-align: left; flex-shrink: 0; }
+    .nav-item:hover { background: var(--hover-bg); color: var(--text-primary); }
+    .nav-item.active { background: var(--active-bg); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+    .nav-item.active::before { content: ""; position: absolute; left: 0; top: var(--space-100); bottom: var(--space-100); width: 3px; border-radius: var(--radius-pill); background: var(--accent-btn); }
+    .nav-item.active .icon { color: var(--accent); }
+    .nav-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-count { font-size: 11px; line-height: 16px; font-weight: 600; min-width: 20px; text-align: center; padding: 0 var(--space-075); border-radius: var(--radius-pill); color: var(--text-tertiary); }
+    .nav-count.primary { background: var(--accent-soft); color: var(--accent-text); }
+    .nav-count.sched { background: var(--warn-soft); color: var(--warn); }
+    .tag-dot { width: 8px; height: 8px; border-radius: 3px; margin: 0 var(--space-050); flex-shrink: 0; }
+
+    .sidebar-footer { width: 100%; border-top: 1px solid var(--hairline); padding-top: var(--space-100); display: flex; flex-direction: column; gap: var(--space-050); align-items: center; }
+    .storage-mini { width: 100%; display: flex; align-items: center; gap: var(--space-100); padding: var(--space-050) var(--space-100); font-size: 11px; color: var(--text-tertiary); }
+    .storage-bar { flex: 1; height: 4px; border-radius: var(--radius-pill); background: var(--hairline-strong); overflow: hidden; }
+    .storage-bar > span { display: block; height: 100%; width: 24%; border-radius: var(--radius-pill); background: var(--accent-btn); }
+
+    /* 中栏邮件列表 */
+    .list-pane { width: var(--list-w); min-width: 280px; max-width: 520px; flex-shrink: 0; background: var(--list-bg); display: flex; flex-direction: column; min-height: 0; }
+    :root[data-size="e"] .list-pane { width: 320px; }
+    :root[data-size="m"] .list-pane, :root[data-size="c"] .list-pane { width: 100%; max-width: none; min-width: 0; flex: 1; }
+    :root[data-size="m"][data-mobile-view="detail"] .list-pane, :root[data-size="c"][data-mobile-view="detail"] .list-pane { display: none; }
+
+    .pane-resizer { width: 4px; flex-shrink: 0; margin: 0 -2px; cursor: col-resize; position: relative; z-index: 12; }
+    .pane-resizer::after { content: ""; position: absolute; inset: 0 auto 0 1px; width: 1px; background: var(--hairline); }
+    .pane-resizer:hover::after, .pane-resizer.dragging::after { width: 2px; background: var(--accent-btn); }
+    :root[data-size="m"] .pane-resizer, :root[data-size="c"] .pane-resizer { display: none; }
+
+    .list-header { padding: var(--space-200) var(--space-200) var(--space-150); display: flex; flex-direction: column; gap: var(--space-150); border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+    .list-title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-100); }
+    .list-title { font-family: var(--font-display); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; display: flex; align-items: baseline; gap: var(--space-100); }
+    .list-subtitle { font-size: 12px; font-weight: 400; color: var(--text-tertiary); }
+
+    .filter-chips { display: flex; align-items: center; gap: var(--space-075); overflow-x: auto; scrollbar-width: none; }
+    .filter-chips::-webkit-scrollbar { display: none; }
+    .chip { height: 24px; padding: 0 var(--space-150); border-radius: var(--radius-pill); font-size: 12px; color: var(--text-secondary); background: var(--hover-bg); border: 1px solid transparent; display: inline-flex; align-items: center; white-space: nowrap; }
+    .chip:hover { color: var(--text-primary); background: var(--hairline-strong); }
+    .chip.active { background: var(--accent-soft); color: var(--accent-text); border-color: var(--selected-ring); font-weight: 600; }
+
+    .list-search { display: flex; align-items: center; gap: var(--space-100); height: 32px; padding: 0 var(--space-100); border-radius: var(--radius-sm); background: var(--input-bg); border: 1px solid var(--hairline); }
+    .list-search:focus-within { background: var(--input-focus-bg); border-color: var(--accent-btn); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .list-search input { border: 0; background: transparent; flex: 1; font-size: 12px; min-width: 0; }
+
+    .mail-list { flex: 1; min-height: 0; padding: var(--space-100); display: flex; flex-direction: column; gap: var(--mail-gap); }
+    .date-group-label { font-size: 11px; line-height: 16px; font-weight: 600; color: var(--text-tertiary); padding: var(--space-100) var(--space-100) var(--space-050); letter-spacing: 0.02em; display: flex; justify-content: space-between; }
+
+    .mail-item { position: relative; display: flex; gap: var(--space-150); padding: var(--mail-py) var(--mail-px) var(--mail-py) var(--mail-pl); border-radius: var(--radius-item); border: 1px solid transparent; cursor: pointer; flex-shrink: 0; transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease; }
+    .mail-item:hover { background: var(--hover-bg); }
+    .mail-item.selected { background: var(--card-bg); border-color: var(--selected-ring); box-shadow: var(--shadow-sm); }
+    .mail-item.selected::before { content: ""; position: absolute; left: -1px; top: var(--space-150); bottom: var(--space-150); width: 3px; border-radius: var(--radius-pill); background: var(--accent-btn); }
+    .unread-dot { position: absolute; left: var(--space-075); top: calc(var(--mail-py) + var(--space-150)); width: 6px; height: 6px; border-radius: 50%; background: var(--accent-btn); }
+    :root[data-density="compact"] .unread-dot { top: calc(var(--mail-py) + var(--space-100)); }
+
+    .avatar { width: 32px; height: 32px; border-radius: var(--radius-item); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; flex-shrink: 0; position: relative; }
+    .avatar-acc-ring { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--card-bg); }
+    :root[data-density="compact"] .avatar { width: 24px; height: 24px; font-size: 11px; border-radius: var(--radius-sm); }
+
+    .mail-body-col { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--space-025); }
+    .mail-row-top { display: flex; align-items: center; gap: var(--space-075); }
+    .mail-sender { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .mail-item.unread .mail-sender { font-weight: 700; color: var(--text-primary); }
+    .thread-badge { font-size: 11px; line-height: 16px; font-weight: 600; color: var(--accent-text); background: var(--accent-soft); padding: 0 var(--space-075); border-radius: 4px; flex-shrink: 0; }
+    .mail-time { font-size: 11px; line-height: 16px; color: var(--text-tertiary); white-space: nowrap; flex-shrink: 0; }
+    .mail-item.unread .mail-time { color: var(--accent-text); font-weight: 600; }
+    .mail-subject { font-size: 13px; line-height: 20px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mail-item.unread .mail-subject { font-weight: 600; }
+    .mail-snippet { font-size: 12px; line-height: 16px; color: var(--text-tertiary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    :root[data-density="compact"] .mail-snippet { -webkit-line-clamp: 1; }
+    .mail-meta-row { display: flex; align-items: center; gap: var(--space-075); padding-top: var(--space-050); flex-wrap: wrap; }
+    :root[data-density="compact"] .mail-meta-row { display: none; }
+    .meta-pill { display: inline-flex; align-items: center; gap: var(--space-050); height: 20px; padding: 0 var(--space-075); border-radius: 4px; font-size: 11px; color: var(--text-secondary); background: var(--hover-bg); border: 1px solid var(--hairline); }
+    .meta-pill.sched { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .star-mark { color: var(--star); margin-left: auto; display: inline-flex; }
+
+    .hover-actions { position: absolute; right: var(--space-100); top: var(--space-100); display: none; align-items: center; gap: var(--space-025); padding: var(--space-025); border-radius: var(--radius-sm); background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-sm); }
+    .mail-item:hover .hover-actions { display: flex; }
+    .mail-item:hover .mail-time { opacity: 0; }
+    .hover-actions .icon-btn { width: 24px; height: 24px; }
+
+    .list-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-150); color: var(--text-tertiary); font-size: 13px; padding: var(--space-400); text-align: center; }
+    .empty-circle { width: 48px; height: 48px; border-radius: var(--radius-card); background: var(--hover-bg); display: grid; place-items: center; }
+
+    /* 阅读区 */
+    .reader-pane { flex: 1; min-width: 0; min-height: 0; padding: var(--space-150); display: flex; flex-direction: column; }
+    :root[data-size="m"][data-mobile-view="list"] .reader-pane, :root[data-size="c"][data-mobile-view="list"] .reader-pane { display: none; }
+    .reader-card { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--reader-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); overflow: hidden; }
+    .reader-toolbar { height: var(--toolbar-h); padding: 0 var(--space-200); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hairline); flex-shrink: 0; gap: var(--space-100); }
+    .toolbar-group { display: flex; align-items: center; gap: var(--space-050); min-width: 0; }
+    .toolbar-sep { width: 1px; height: 16px; background: var(--hairline-strong); margin: 0 var(--space-050); }
+    .toolbar-btn { height: 28px; padding: 0 var(--space-100); border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: var(--space-075); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+    .toolbar-btn:hover { background: var(--hover-bg); color: var(--text-primary); }
+    .toolbar-btn.accent { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+    .back-btn { display: none; }
+    :root[data-size="m"] .back-btn, :root[data-size="c"] .back-btn { display: inline-flex; }
+    :root[data-size="c"] .toolbar-label { display: none; }
+
+    .reader-scroll { flex: 1; min-height: 0; padding: var(--space-250) var(--space-300); user-select: text; }
+    .reader-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-200); }
+    .reader-header-block { display: flex; flex-direction: column; gap: var(--space-100); }
+    .reader-subject { font-family: var(--font-display); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; margin: 0; color: var(--text-primary); }
+    .reader-tags { display: flex; align-items: center; gap: var(--space-075); flex-wrap: wrap; }
+    .tag-pill { display: inline-flex; align-items: center; gap: var(--space-050); height: 20px; font-size: 11px; font-weight: 500; padding: 0 var(--space-100); border-radius: var(--radius-pill); background: var(--hover-bg); color: var(--text-secondary); border: 1px solid var(--hairline); }
+
+    .banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-150); padding: var(--space-100) var(--space-150); border-radius: var(--radius-item); background: var(--warn-soft); border: 1px solid var(--warn-border); font-size: 12px; color: var(--warn); flex-wrap: wrap; }
+    .banner-btn { height: 24px; padding: 0 var(--space-150); border-radius: var(--radius-sm); font-size: 11px; font-weight: 600; background: var(--card-bg); color: var(--text-primary); border: 1px solid var(--hairline-strong); white-space: nowrap; }
+
+    .thread-stack { display: flex; flex-direction: column; gap: var(--space-150); }
+    .thread-msg { border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card-bg); overflow: hidden; }
+    .thread-msg.collapsed { background: var(--card-subtle); cursor: pointer; }
+    .msg-head { padding: var(--space-150) var(--space-200); display: flex; align-items: center; gap: var(--space-150); }
+    .thread-msg.collapsed .msg-head { padding: var(--space-100) var(--space-200); }
+    .msg-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-025); }
+    .msg-sender-line { display: flex; align-items: baseline; gap: var(--space-100); flex-wrap: nowrap; min-width: 0; }
+    .msg-sender-name { font-size: 13px; font-weight: 600; color: var(--text-primary); flex-shrink: 0; }
+    .msg-sender-addr { font-size: 12px; color: var(--text-tertiary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msg-recipients { font-size: 11px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .msg-time { font-size: 11px; color: var(--text-tertiary); white-space: nowrap; flex-shrink: 0; }
+    .msg-body { padding: 0 var(--space-250) var(--space-200) 60px; font-size: 14px; line-height: 24px; color: var(--text-primary); display: flex; flex-direction: column; gap: var(--space-150); }
+    :root[data-size="c"] .msg-body { padding-left: var(--space-200); }
+    .msg-body p, .msg-body ul, .msg-body blockquote { margin: 0; }
+    .msg-body ul { padding-left: var(--space-250); display: flex; flex-direction: column; gap: var(--space-050); }
+    .msg-body blockquote { padding: var(--space-100) var(--space-150); border-left: 3px solid var(--accent-btn); background: var(--card-subtle); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-secondary); font-size: 13px; line-height: 20px; }
+    .msg-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid var(--hairline); }
+    .msg-table th, .msg-table td { padding: var(--space-100) var(--space-150); text-align: left; border-bottom: 1px solid var(--hairline); }
+    .msg-table th { background: var(--card-subtle); color: var(--text-secondary); font-weight: 600; }
+    .msg-table tr:last-child td { border-bottom: 0; }
+    .status-chip { display: inline-flex; height: 20px; align-items: center; padding: 0 var(--space-100); border-radius: var(--radius-pill); font-size: 11px; font-weight: 600; }
+    .status-chip.done { background: var(--ok-soft); color: var(--ok); }
+    .status-chip.wip { background: var(--accent-soft); color: var(--accent-text); }
+    .status-chip.wait { background: var(--warn-soft); color: var(--warn); }
+    .msg-signature { padding-top: var(--space-150); border-top: 1px dashed var(--hairline-strong); font-size: 12px; line-height: 20px; color: var(--text-tertiary); }
+    .sandbox-hint { align-self: flex-start; font-size: 11px; color: var(--text-tertiary); padding: var(--space-025) var(--space-100); border-radius: 4px; background: var(--hover-bg); }
+    .remote-img-box { border-radius: var(--radius-item); border: 1px dashed var(--hairline-strong); background: var(--card-subtle); padding: var(--space-250); text-align: center; color: var(--text-tertiary); font-size: 12px; }
+    .remote-img-loaded { border-radius: var(--radius-item); background: var(--brand-grad); color: #fff; padding: var(--space-300); display: flex; align-items: center; justify-content: space-between; gap: var(--space-200); }
+
+    .attachments-wrap { padding: 0 var(--space-250) var(--space-200) 60px; }
+    :root[data-size="c"] .attachments-wrap { padding-left: var(--space-200); }
+    .att-card { display: flex; align-items: center; gap: var(--space-100); padding: var(--space-100) var(--space-150); border-radius: var(--radius-item); border: 1px solid var(--hairline); background: var(--card-subtle); cursor: pointer; }
+    .att-card:hover { border-color: var(--selected-ring); background: var(--card-bg); }
+    .att-icon { width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    .att-icon.pdf { background: #dc4c4c; } .att-icon.fig { background: #6b4ce6; } .att-icon.xls { background: #1d8a5a; } .att-icon.zip { background: #5a6a85; }
+    .att-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--space-025); }
+    .att-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .att-size { font-size: 11px; color: var(--text-tertiary); }
+
+    .quick-reply-dock { border-top: 1px solid var(--hairline); padding: var(--space-150) var(--space-200); background: var(--card-subtle); flex-shrink: 0; display: flex; align-items: center; gap: var(--space-100); }
+    .quick-reply-input { flex: 1; height: 36px; border-radius: var(--radius-item); border: 1px solid var(--hairline-strong); background: var(--card-bg); padding: 0 var(--space-150); font-size: 13px; }
+    .quick-reply-input:focus { border-color: var(--accent-btn); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+    .btn-primary { height: 36px; padding: 0 var(--space-200); border-radius: var(--radius-item); background: var(--accent-btn); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: var(--space-075); white-space: nowrap; }
+    .btn-primary:hover { background: var(--accent-btn-hover); }
+    .btn-secondary { height: 32px; padding: 0 var(--space-150); border-radius: var(--radius-sm); background: var(--card-bg); border: 1px solid var(--hairline-strong); color: var(--text-primary); font-size: 12px; display: inline-flex; align-items: center; gap: var(--space-075); white-space: nowrap; }
+    .btn-secondary:hover { background: var(--hover-bg); }
+    .btn-danger-ghost { height: 28px; padding: 0 var(--space-100); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
+    .btn-danger-ghost:hover { background: var(--danger-soft); }
+
+    /* 分体式发送按钮（发送 + 定时下拉） */
+    .split-send { display: inline-flex; align-items: stretch; border-radius: var(--radius-item); overflow: visible; position: relative; }
+    .split-send .send-main { height: 36px; padding: 0 var(--space-200); border-radius: var(--radius-item) 0 0 var(--radius-item); background: var(--accent-btn); color: #fff; font-size: 13px; font-weight: 600; }
+    .split-send .send-caret { height: 36px; width: 32px; border-radius: 0 var(--radius-item) var(--radius-item) 0; background: var(--accent-btn); color: #fff; border-left: 1px solid rgba(255, 255, 255, 0.25); display: grid; place-items: center; }
+    .split-send button:hover { background: var(--accent-btn-hover); }
+
+    /* 右侧上下文辅助栏（纯净无 AI：发件人 + 附件 + 快捷建规则 + 规范监视） */
+    .support-pane { width: var(--support-w); flex-shrink: 0; padding: var(--space-150) var(--space-150) var(--space-150) 0; display: none; flex-direction: column; gap: var(--space-150); min-height: 0; overflow-y: auto; }
+    :root[data-size="xl"] .support-pane, :root[data-support="open"] .support-pane { display: flex; }
+    :root[data-size="xl"][data-support="closed"] .support-pane { display: none; }
+    :root:not([data-size="xl"])[data-support="open"] .support-pane {
+      position: absolute; top: 0; right: 0; bottom: 0; padding: var(--space-150);
+      background: var(--flyout-bg); backdrop-filter: var(--flyout-blur);
+      border-left: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); z-index: 28;
+    }
+    .support-card { background: var(--reader-bg); border: 1px solid var(--hairline); border-radius: var(--radius-card); padding: var(--space-200); display: flex; flex-direction: column; gap: var(--space-150); box-shadow: var(--shadow-sm); }
+    .support-card-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; }
+    .spec-kv { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
+    .spec-kv strong { color: var(--text-primary); font-weight: 600; }
+
+    /* 撰写浮窗 */
+    .composer {
+      position: fixed; right: var(--space-300); bottom: var(--space-800); width: 560px; height: 480px;
+      border-radius: var(--radius-card); background: var(--flyout-bg); backdrop-filter: var(--flyout-blur);
+      border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg);
+      display: none; flex-direction: column; overflow: hidden; z-index: 60; animation: slideUp 180ms var(--ease-fluent);
+    }
+    :root[data-window="full"] .composer { right: var(--space-200); bottom: var(--space-200); }
+    .composer.open { display: flex; }
+    .composer.minimized { height: 40px; width: 296px; }
+    .composer.maximized { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(860px, 90vw); height: min(680px, 84vh); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .composer-head { height: 40px; padding: 0 var(--space-100) 0 var(--space-200); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hairline); background: var(--hover-bg); cursor: pointer; flex-shrink: 0; }
+    .composer-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .composer.minimized .composer-body, .composer.minimized .composer-foot { display: none; }
+    .composer-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .compose-field { display: flex; align-items: center; gap: var(--space-100); padding: var(--space-100) var(--space-200); border-bottom: 1px solid var(--hairline); font-size: 12px; flex-wrap: wrap; }
+    .compose-field label { color: var(--text-tertiary); width: 48px; flex-shrink: 0; }
+    .compose-field input, .compose-field select { flex: 1; min-width: 120px; border: 0; background: transparent; font-size: 13px; }
+    .recipient-chip { display: inline-flex; align-items: center; gap: var(--space-050); height: 24px; padding: 0 var(--space-100); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-size: 12px; }
+    .compose-editor { flex: 1; min-height: 0; border: 0; background: transparent; padding: var(--space-200); font-size: 14px; line-height: 24px; resize: none; user-select: text; }
+    .compose-attachments { padding: 0 var(--space-200) var(--space-100); display: flex; gap: var(--space-075); flex-wrap: wrap; }
+    .composer-foot { padding: var(--space-100) var(--space-150); border-top: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; gap: var(--space-100); flex-shrink: 0; }
+
+    /* 命令面板 & 设置中心 */
+    .overlay { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(4px); display: none; align-items: flex-start; justify-content: center; padding-top: 11vh; z-index: 80; }
+    .overlay.open { display: flex; }
+    .overlay.center { align-items: center; padding-top: 0; }
+    .palette { width: min(576px, 92vw); border-radius: var(--radius-card); background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); overflow: hidden; animation: popIn 150ms var(--ease-fluent); }
+    .palette-input-row { display: flex; align-items: center; gap: var(--space-150); padding: var(--space-150) var(--space-200); border-bottom: 1px solid var(--hairline); }
+    .palette-input-row input { flex: 1; border: 0; background: transparent; font-size: 14px; }
+    .palette-list { max-height: 360px; padding: var(--space-100); display: flex; flex-direction: column; gap: var(--space-025); }
+    .palette-group { font-size: 11px; font-weight: 600; color: var(--text-tertiary); padding: var(--space-100) var(--space-100) var(--space-050); }
+    .palette-item { width: 100%; height: 36px; padding: 0 var(--space-150); border-radius: var(--radius-item); display: flex; align-items: center; gap: var(--space-100); font-size: 13px; text-align: left; color: var(--text-secondary); }
+    .palette-item.active, .palette-item:hover { background: var(--accent-soft); color: var(--text-primary); }
+    .p-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-sub { font-size: 11px; color: var(--text-tertiary); max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .palette-foot { padding: var(--space-100) var(--space-200); border-top: 1px solid var(--hairline); font-size: 11px; color: var(--text-tertiary); display: flex; gap: var(--space-200); }
+
+    .settings-modal { width: min(880px, 94vw); height: min(616px, 86vh); border-radius: var(--radius-card); background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg); display: flex; overflow: hidden; animation: popIn 160ms var(--ease-fluent); }
+    .settings-nav { width: 208px; flex-shrink: 0; padding: var(--space-200) var(--space-100); border-right: 1px solid var(--hairline); background: var(--sidebar-bg); display: flex; flex-direction: column; gap: var(--space-050); }
+    .settings-nav h3 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0 var(--space-100) var(--space-100); }
+    .settings-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--reader-bg); }
+    .settings-head { height: 52px; padding: 0 var(--space-200) 0 var(--space-300); border-bottom: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 600; flex-shrink: 0; }
+    .settings-body { flex: 1; min-height: 0; padding: var(--space-250) var(--space-300); display: flex; flex-direction: column; gap: var(--space-200); }
+    .setting-card { border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card-bg); padding: var(--space-200); display: flex; flex-direction: column; gap: var(--space-150); }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-200); flex-wrap: wrap; }
+    .setting-row + .setting-row { padding-top: var(--space-150); border-top: 1px solid var(--hairline); }
+    .setting-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .setting-desc { font-size: 12px; color: var(--text-tertiary); }
+
+    .toggle { width: 40px; height: 20px; border-radius: var(--radius-pill); background: var(--hairline-strong); position: relative; transition: background var(--dur-fast) ease; flex-shrink: 0; }
+    .toggle::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--dur-fast) var(--ease-fluent); }
+    .toggle.on { background: var(--accent-btn); }
+    .toggle.on::after { transform: translateX(20px); }
+
+    .provider-tile { padding: var(--space-150); border-radius: var(--radius-item); border: 1px solid var(--hairline); background: var(--card-subtle); text-align: left; display: flex; flex-direction: column; gap: var(--space-025); }
+    .provider-tile:hover, .provider-tile.active { border-color: var(--selected-ring); background: var(--card-bg); }
+    .provider-tile strong { font-size: 13px; } .provider-tile span { font-size: 11px; color: var(--text-tertiary); }
+
+    .style-tile { padding: var(--space-150); border-radius: var(--radius-item); border: 1px solid var(--hairline); background: var(--card-subtle); display: flex; align-items: center; gap: var(--space-150); text-align: left; }
+    .style-tile:hover { border-color: var(--hairline-strong); background: var(--card-bg); }
+    .style-tile.active { border-color: var(--accent-btn); background: var(--accent-soft); }
+
+    .field-input { height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--hairline-strong); background: var(--card-bg); padding: 0 var(--space-100); font-size: 12px; width: 100%; }
+    .field-input:focus { border-color: var(--accent-btn); }
+
+    .token-bar-row { display: flex; align-items: center; gap: var(--space-150); font-size: 12px; }
+    .token-name { width: 112px; font-family: var(--font-mono); font-size: 11px; flex-shrink: 0; }
+    .token-px { width: 44px; color: var(--text-tertiary); font-size: 11px; flex-shrink: 0; }
+    .token-block { height: 12px; border-radius: 3px; background: var(--accent-btn); opacity: 0.82; }
+    .shortcut-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-secondary); padding: var(--space-075) 0; border-bottom: 1px dashed var(--hairline); }
+
+    /* 下拉菜单 */
+    .popover-wrap { position: relative; }
+    .popover-menu { position: absolute; top: calc(100% + var(--space-050)); left: 0; min-width: 196px; background: var(--flyout-bg); backdrop-filter: var(--flyout-blur); border: 1px solid var(--hairline-strong); border-radius: var(--radius-item); box-shadow: var(--shadow-lg); padding: var(--space-050); z-index: 70; display: none; flex-direction: column; gap: var(--space-025); }
+    .popover-menu.up { top: auto; bottom: calc(100% + var(--space-050)); left: auto; right: 0; }
+    .popover-menu.open { display: flex; animation: popIn 130ms var(--ease-fluent); }
+    .popover-item { width: 100%; height: 32px; padding: 0 var(--space-100); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-primary); text-align: left; }
+    .popover-item:hover { background: var(--hover-bg); }
+    .popover-item span { font-size: 11px; color: var(--text-tertiary); }
+
+    /* 通知 Toast & 仿 Windows 11 原生新邮件通知卡片 */
+    .toast-wrap { position: fixed; left: 50%; bottom: var(--space-800); transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: var(--space-100); pointer-events: none; }
+    .toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-150); padding: var(--space-100) var(--space-200); border-radius: var(--radius-item); background: #1f2430; color: #f3f5fa; font-size: 12px; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.12); animation: slideUp 160ms var(--ease-fluent); }
+    :root[data-theme="dark"] .toast { background: #eef1f7; color: #161a24; }
+    .toast-action { color: #8ab0ff; font-weight: 600; padding: var(--space-025) var(--space-075); border-radius: 4px; }
+    :root[data-theme="dark"] .toast-action { color: #2558d9; }
+
+    .win-toast {
+      position: fixed; right: var(--space-200); top: calc(var(--titlebar-h) + var(--space-200)); width: 328px;
+      border-radius: var(--radius-card); padding: var(--space-150) var(--space-200);
+      background: var(--flyout-bg); backdrop-filter: var(--flyout-blur);
+      border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg);
+      display: none; flex-direction: column; gap: var(--space-075); z-index: 110; cursor: pointer;
+      animation: popIn 200ms var(--ease-fluent);
+    }
+    .win-toast.open { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="app-window" id="appWindow" role="application" aria-label="序邮 OrdenMail">
+      <div class="grid-overlay" id="gridOverlay" aria-hidden="true"></div>
+
+      <!-- 40px 融合标题栏 -->
+      <header class="titlebar">
+        <div class="tb-left">
+          <button class="icon-btn" id="toggleSidebarBtn" title="切换侧栏 / 64px 窄轨">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          </button>
+          <div class="brand">
+            <!-- 序邮 OrdenMail 主品牌图标（三层有序叠笺 + 折痕信封，与 assets/logo.svg 同源） -->
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="6.5" y="3.5" width="11" height="6" rx="1.6" fill="currentColor" fill-opacity="0.45"/>
+                <rect x="4.5" y="6.3" width="15" height="7" rx="1.8" fill="currentColor" fill-opacity="0.72"/>
+                <rect x="2.5" y="9.2" width="19" height="11.3" rx="2.4" fill="currentColor"/>
+                <path d="M4.2 11.1L11.1 15.6C11.65 15.96 12.35 15.96 12.9 15.6L19.8 11.1" stroke="var(--accent-btn)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.7"/>
+              </svg>
+            </span>
+            <span>序邮</span>
+            <span class="brand-sub">OrdenMail</span>
+          </div>
+        </div>
+
+        <div class="tb-center">
+          <button class="search-trigger" id="openPaletteBtn" title="全局搜索与命令面板 (Ctrl+K)">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+            <span class="search-trigger-text">搜索邮件、发件人，或输入指令…</span>
+            <kbd>Ctrl+K</kbd>
+          </button>
+        </div>
+
+        <div class="tb-right">
+          <div class="tb-tools">
+            <button class="sync-pill" id="syncBtn" title="立即查收全部账号（IMAP / POP3）">
+              <span class="sync-dot"></span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><polyline points="21 3 21 8 16 8"/><polyline points="3 21 3 16 8 16"/></svg>
+              <span id="syncText">刚刚同步</span>
+            </button>
+            <button class="icon-btn" id="toggleSupportBtn" title="展开/收起辅助栏 (发件人/附件/规则)">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+            </button>
+            <button class="icon-btn" id="themeBtn" title="切换浅色/深色">
+              <svg class="icon" id="themeIcon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            </button>
+            <button class="icon-btn" id="openSettingsTopBtn" title="设置、过滤规则与账号">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+          <div class="win-controls">
+            <button class="win-btn" id="winMinBtn" title="最小化"><svg viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5"/></svg></button>
+            <button class="win-btn" id="winMaxBtn" title="最大化 / 还原（Snap Layouts）"><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" rx="1"/></svg></button>
+            <button class="win-btn close" id="winCloseBtn" title="关闭窗口（最小化到系统托盘）"><svg viewBox="0 0 10 10"><line x1="1" y1="1" x2="9" y2="9"/><line x1="9" y1="1" x2="1" y2="9"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 主体工作区 -->
+      <div class="workspace">
+        <aside class="sidebar" id="sidebar" aria-label="文件夹导航">
+          <div class="account-switcher">
+            <button class="account-trigger" id="accountTrigger" title="全部账号（统一收件箱） / 切换账号">
+              <!-- 默认展示「全部收件箱」叠层聚合图标 -->
+              <div class="acc-avatar" id="currentAccAvatar" style="background: var(--brand-grad);">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7.5 4.5h9"/>
+                  <path d="M5.5 7.5h13"/>
+                  <rect x="3" y="10.5" width="18" height="10" rx="2.2"/>
+                  <path d="M3.6 11.4L11.2 16a1.6 1.6 0 0 0 1.6 0l7.6-4.6"/>
+                </svg>
+              </div>
+              <div class="acc-info hide-rail">
+                <div class="acc-name" id="currentAccName">全部收件箱</div>
+                <div class="acc-email" id="currentAccEmail">已统一聚合 4 个邮箱</div>
+              </div>
+              <svg class="icon icon-sm hide-rail" viewBox="0 0 24 24" style="color:var(--text-tertiary)"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="account-menu" id="accountMenu"></div>
+          </div>
+
+          <button class="compose-btn" id="composeBtn" title="撰写邮件 (C)">
+            <span class="compose-inner">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span class="hide-rail">撰写邮件</span>
+              <kbd class="hide-rail">C</kbd>
+            </span>
+          </button>
+
+          <nav class="nav-scroll scroll-area" id="sidebarNav"></nav>
+
+          <div class="sidebar-footer">
+            <div class="storage-mini hide-rail" title="本地 SQLite + FTS5 索引占用">
+              <span>本地索引 1.4 GB</span>
+              <div class="storage-bar"><span></span></div>
+            </div>
+            <button class="nav-item" id="openRulesNavBtn" title="本地过滤规则">
+              <svg class="icon" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              <span class="nav-label hide-rail">过滤规则</span>
+            </button>
+            <button class="nav-item" id="openSettingsBtn" title="账号、通知与外观设置">
+              <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span class="nav-label hide-rail">设置中心</span>
+            </button>
+          </div>
+        </aside>
+
+        <section class="list-pane" id="listPane" aria-label="邮件列表">
+          <div class="list-header">
+            <div class="list-title-row">
+              <div class="list-title">
+                <span id="viewTitle">收件箱</span>
+                <span class="list-subtitle" id="viewSubtitle"></span>
+              </div>
+              <div class="toolbar-group">
+                <button class="icon-btn active" id="toggleThreadBtn" title="切换：会话聚合 / 单封平铺">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="10" rx="2"/><path d="M7 19h12a2 2 0 0 0 2-2V9"/></svg>
+                </button>
+                <button class="icon-btn" id="markAllReadBtn" title="全部标记为已读">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button class="icon-btn" id="densityQuickBtn" title="切换舒适 / 紧凑密度">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="list-search">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" style="color:var(--text-tertiary)"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+              <input id="listSearchInput" type="text" placeholder="筛选当前列表 (/)…" />
+              <button class="icon-btn" id="clearSearchBtn" style="width:24px;height:24px;display:none;" title="清空"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            </div>
+            <div class="filter-chips" id="filterChips">
+              <button class="chip active" data-filter="all">全部</button>
+              <button class="chip" data-filter="unread">未读</button>
+              <button class="chip" data-filter="starred">重要</button>
+              <button class="chip" data-filter="attachment">含附件</button>
+            </div>
+          </div>
+          <div class="mail-list scroll-area" id="mailList"></div>
+        </section>
+
+        <div class="pane-resizer" id="paneResizer" title="拖拽调整列表宽度"></div>
+
+        <main class="reader-pane" aria-label="邮件正文">
+          <div class="reader-card" id="readerCard"></div>
+        </main>
+
+        <aside class="support-pane scroll-area" id="supportPane" aria-label="上下文辅助栏"></aside>
+      </div>
+    </div>
+
+    <!-- 评审控制条（5 套风格 × 浅深 × 材质 × 断点 × 栅格） -->
+    <div class="proto-dock" aria-label="原型评审控制">
+      <div class="dock-seg" data-control="style" title="切换视觉风格">
+        <button class="dock-btn active" data-value="fluent"><span class="style-swatch" style="background:#2558d9;"></span>瓷蓝</button>
+        <button class="dock-btn" data-value="paper"><span class="style-swatch" style="background:#a3521f;"></span>纸笺</button>
+        <button class="dock-btn" data-value="sage"><span class="style-swatch" style="background:#1d6f5c;"></span>松青</button>
+        <button class="dock-btn" data-value="graphite"><span class="style-swatch" style="background:#27272a;"></span>曜石</button>
+        <button class="dock-btn" data-value="rose"><span class="style-swatch" style="background:#9e3750;"></span>绯陶</button>
+      </div>
+      <div class="proto-sep"></div>
+      <div class="dock-seg" data-control="theme">
+        <button class="dock-btn active" data-value="light">浅</button>
+        <button class="dock-btn" data-value="dark">深</button>
+      </div>
+      <div class="dock-seg" data-control="material">
+        <button class="dock-btn active" data-value="mica">Mica</button>
+        <button class="dock-btn" data-value="acrylic">Acrylic</button>
+        <button class="dock-btn" data-value="solid">纯色</button>
+      </div>
+      <div class="proto-sep"></div>
+      <div class="dock-seg" data-preset-seg>
+        <button class="dock-btn active" data-preset="auto">自</button>
+        <button class="dock-btn" data-preset="xl">XL</button>
+        <button class="dock-btn" data-preset="e">半屏</button>
+        <button class="dock-btn" data-preset="m">单栏</button>
+        <button class="dock-btn" data-preset="c">窄窗</button>
+      </div>
+      <button class="dock-btn" id="gridOverlayToggleBtn" style="border:1px solid var(--hairline-strong);">栅格</button>
+      <button class="dock-btn" id="previewNotifyBtn" style="border:1px solid var(--hairline-strong);">通知预览</button>
+    </div>
+  </div>
+
+  <!-- 撰写浮窗（纯净无 AI + 撤销发送 + 定时发送） -->
+  <div class="composer" id="composer" role="dialog" aria-label="撰写邮件">
+    <div class="composer-head" id="composerHead">
+      <span class="composer-title" id="composerTitle">新邮件</span>
+      <div class="toolbar-group">
+        <button class="icon-btn" id="compMinBtn" title="最小化"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button class="icon-btn" id="compMaxBtn" title="放大 / 还原"><svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+        <button class="icon-btn danger" id="compCloseBtn" title="关闭"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
+    <div class="composer-body">
+      <div class="compose-field"><label>发件人</label><select id="compFrom"></select></div>
+      <div class="compose-field">
+        <label>收件人</label>
+        <div id="compToChips" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;"></div>
+        <input id="compToInput" type="text" placeholder="输入邮箱后按回车添加" />
+        <button style="font-size:12px;color:var(--text-tertiary);" id="toggleCcBtn">抄送</button>
+      </div>
+      <div class="compose-field" id="ccRow" style="display:none;"><label>抄送</label><input id="compCcInput" type="text" placeholder="多个地址用逗号分隔" /></div>
+      <div class="compose-field"><label>主题</label><input id="compSubject" type="text" placeholder="填写邮件主题" /></div>
+      <textarea class="compose-editor scroll-area" id="compEditor" placeholder="写下你想表达的内容…"></textarea>
+      <div class="compose-attachments" id="compAttachments"></div>
+    </div>
+    <div class="composer-foot">
+      <div class="toolbar-group">
+        <button class="icon-btn" id="compAttachBtn" title="添加示例附件"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+        <button class="icon-btn" title="加粗" onclick="showToast('实现阶段接入 TipTap 富文本编辑器')"><strong style="font-size:13px;">B</strong></button>
+        <button class="icon-btn" title="斜体" onclick="showToast('实现阶段接入 TipTap 富文本编辑器')"><em style="font-size:13px;font-family:Georgia,serif;">I</em></button>
+      </div>
+      <div class="toolbar-group">
+        <button class="btn-secondary" id="compSaveDraftBtn">存草稿</button>
+        <div class="split-send">
+          <button class="send-main" id="compSendBtn">发送</button>
+          <button class="send-caret" id="compScheduleBtn" title="定时发送">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="popover-menu up" id="scheduleMenu">
+            <button class="popover-item" data-sched="今天 18:00">今天傍晚 <span>18:00</span></button>
+            <button class="popover-item" data-sched="明天 09:00">明天早上 <span>09:00</span></button>
+            <button class="popover-item" data-sched="下周一 09:00">下周一 <span>09:00</span></button>
+            <div class="menu-divider"></div>
+            <div style="padding:4px 8px;display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:11px;color:var(--text-tertiary);">自定义定时发送</span>
+              <input type="datetime-local" id="customSchedInput" class="field-input" style="height:28px;" />
+              <button class="btn-primary" style="height:28px;justify-content:center;font-size:12px;" id="confirmCustomSchedBtn">定时加入队列</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 命令面板 (Ctrl+K) -->
+  <div class="overlay" id="paletteOverlay" aria-hidden="true">
+    <div class="palette" role="dialog" aria-label="命令面板">
+      <div class="palette-input-row">
+        <svg class="icon" viewBox="0 0 24 24" style="color:var(--accent)"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input id="paletteInput" type="text" placeholder="搜索邮件，或输入指令（如“纸笺”“松青”“聚合”“规则”）…" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-list scroll-area" id="paletteList"></div>
+      <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span></div>
+    </div>
+  </div>
+
+  <!-- 设置中心（账号 / 外观多风格 / 过滤规则 / 通知与托盘 / 间距规范与快捷键） -->
+  <div class="overlay center" id="settingsOverlay" aria-hidden="true">
+    <div class="settings-modal" role="dialog" aria-label="设置中心">
+      <div class="settings-nav">
+        <h3>设置中心</h3>
+        <button class="nav-item active" data-stab="accounts"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span class="nav-label">账号与协议</span></button>
+        <button class="nav-item" data-stab="appearance"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg><span class="nav-label">外观与多风格</span></button>
+        <button class="nav-item" data-stab="rules"><svg class="icon" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span class="nav-label">本地过滤规则</span></button>
+        <button class="nav-item" data-stab="tray"><svg class="icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="nav-label">托盘与通知</span></button>
+        <button class="nav-item" data-stab="tokens"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="nav-label">规范与快捷键</span></button>
+      </div>
+      <div class="settings-main">
+        <div class="settings-head">
+          <span id="settingsTitle">账号与协议</span>
+          <button class="icon-btn" id="closeSettingsBtn" title="关闭"><svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="settings-body scroll-area" id="settingsBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 仿 Windows 11 原生新邮件 Toast 通知 -->
+  <div class="win-toast" id="winToast" title="点击跳转到对应邮件">
+    <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-tertiary);">
+      <span style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5h9"/><path d="M5.5 7.5h13"/><rect x="3" y="10.5" width="18" height="10" rx="2.2"/><path d="M3.6 11.4L11.2 16a1.6 1.6 0 0 0 1.6 0l7.6-4.6"/></svg>
+        序邮 · 新邮件
+      </span>
+      <span id="winToastClose" style="padding:0 4px;">×</span>
+    </div>
+    <div style="font-size:13px;font-weight:600;color:var(--text-primary);" id="winToastSender">林知夏 · QQ 邮箱</div>
+    <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="winToastSubject">v0.3 多风格纯净版原型已准备就绪</div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    /* =====================================================================
+     * 2. 数据定义（按用户优先级：QQ / 163 / Gmail / 自建，IMAP/SMTP/POP3）
+     * ===================================================================== */
+    const STYLES = [
+      { id: "fluent", name: "瓷蓝", desc: "Windows 11 原生温润", swatch: "#2558d9" },
+      { id: "paper", name: "纸笺", desc: "暖米纸与陶土阅读感", swatch: "#a3521f" },
+      { id: "sage", name: "松青", desc: "北欧鼠尾草沉静护眼", swatch: "#1d6f5c" },
+      { id: "graphite", name: "曜石", desc: "锐利中性石墨极简风", swatch: "#27272a" },
+      { id: "rose", name: "绯陶", desc: "典雅豆沙绯红杂志风", swatch: "#9e3750" }
+    ];
+
+    const ACCOUNTS = [
+      { id: "qq", name: "QQ 邮箱", email: "28419302@qq.com", color: "#d97706", proto: "IMAP + SMTP · 授权码", badge: "Q" },
+      { id: "163", name: "网易 163", email: "chen_dev@163.com", color: "#c63a3a", proto: "IMAP(ID) + SMTP · 授权码", badge: "1" },
+      { id: "gmail", name: "Gmail", email: "chen.lin@gmail.com", color: "#2558d9", proto: "OAuth2 · IMAP/SMTP", badge: "G" },
+      { id: "self", name: "自建邮箱", email: "chen@mail.myhost.dev", color: "#1d6f5c", proto: "POP3 (UIDL) + SMTP", badge: "自" }
+    ];
+
+    const FOLDERS = [
+      { id: "inbox", label: "收件箱", icon: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>' },
+      { id: "starred", label: "星标邮件", icon: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' },
+      { id: "scheduled", label: "待发送", icon: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>' },
+      { id: "sent", label: "已发送", icon: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>' },
+      { id: "drafts", label: "草稿箱", icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/>' },
+      { id: "archive", label: "归档", icon: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/>' },
+      { id: "trash", label: "废纸篓", icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>' }
+    ];
+
+    const CUSTOM_FOLDERS = [
+      { id: "cf-design", label: "项目评审", icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+      { id: "cf-receipt", label: "报销单据", icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' }
+    ];
+
+    const TAGS = [
+      { id: "工作", color: "#2558d9" },
+      { id: "财务", color: "#198754" },
+      { id: "订阅", color: "#d97706" }
+    ];
+
+    const INITIAL_MAILS = [
+      {
+        id: "m1", accountId: "qq", folder: "inbox", group: "今天",
+        sender: "林知夏", senderRole: "产品设计负责人", email: "zhixia.lin@studio.design",
+        initials: "林", avatarBg: "linear-gradient(135deg,#2558d9,#4f84f8)", time: "10:42",
+        subject: "v0.3 多风格纯净版视觉评审与名称确认",
+        preview: "首版去掉了全部 AI 模块，专注做好多账号聚合、定时发送、过滤规则、POP3/IMAP 与 5 套高定风格。",
+        unread: true, starred: true, tags: ["工作"], hasRemoteImages: false,
+        attachments: [
+          { name: "Theme_5Styles_Spec_v03.pdf", size: "3.8 MB", type: "pdf" },
+          { name: "Grid24_M3_Breakpoints.fig", size: "14.2 MB", type: "fig" }
+        ],
+        messages: [
+          { sender: "林知夏", email: "zhixia.lin@studio.design", initials: "林", avatarBg: "linear-gradient(135deg,#2558d9,#4f84f8)", to: "陈同学", time: "昨天 16:15", html: `<p>陈同学，首版先不接 AI 的决定很克制，界面一下子干净了好多！你觉得除了瓷蓝，还加哪几种风格比较好？</p>` },
+          { sender: "我", email: "28419302@qq.com", initials: "陈", avatarBg: "linear-gradient(135deg,#1d6f5c,#2a9179)", to: "林知夏", time: "昨天 18:04", html: `<p>建议加「纸笺」暖米纸阅读感、「松青」护眼绿、「曜石」极简石墨和「绯陶」杂志风，浅深双色都做扎实。</p>` },
+          {
+            sender: "林知夏", email: "zhixia.lin@studio.design", initials: "林", avatarBg: "linear-gradient(135deg,#2558d9,#4f84f8)", to: "陈同学", time: "今天 10:42",
+            html: `
+              <p>Hi 陈同学，<strong>5 套风格</strong>与<strong>纯净版全功能</strong>都已经整合完毕，点击底部控制条即可秒切体验：</p>
+              <table class="msg-table">
+                <thead><tr><th>首版能力</th><th>核心设计</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td>多账号与协议</td><td>QQ / 163 / Gmail / 自建 · IMAP / SMTP / POP3</td><td><span class="status-chip done">已纳入</span></td></tr>
+                  <tr><td>会话聚合开关</td><td>列表右上角一键切换「聚合 / 单封平铺」</td><td><span class="status-chip done">已纳入</span></td></tr>
+                  <tr><td>撤销与定时发送</td><td>可配 5–30s 撤销 + 独立「待发送」队列</td><td><span class="status-chip done">已纳入</span></td></tr>
+                  <tr><td>本地过滤规则</td><td>支持新建条件→动作规则并实时试运行</td><td><span class="status-chip wip">待确认名称</span></td></tr>
+                </tbody>
+              </table>
+              <blockquote>提示：试着点中栏右上角的「会话聚合」图标，可以看到当前 3 封往来邮件拆开平铺与聚合切换的真实效果。</blockquote>
+              <div class="msg-signature">林知夏 · 产品设计负责人</div>
+            `
+          }
+        ]
+      },
+      {
+        id: "m2", accountId: "163", folder: "inbox", group: "今天",
+        sender: "周明远", senderRole: "Rust 基础架构", email: "mingyuan.zhou@163.com",
+        initials: "周", avatarBg: "linear-gradient(135deg,#c63a3a,#e06565)", time: "09:18",
+        subject: "网易 163 IMAP ID 命令与 POP3 UIDL 增量方案",
+        preview: "async-imap 与自建 tokio-rustls POP3 客户端已完成验证，默认在服务器保留邮件副本避免误删。",
+        unread: true, starred: false, tags: ["工作"], hasRemoteImages: false,
+        attachments: [{ name: "pop3_imap_benchmarks.xlsx", size: "482 KB", type: "xls" }],
+        messages: [{
+          sender: "周明远", email: "mingyuan.zhou@163.com", initials: "周", avatarBg: "linear-gradient(135deg,#c63a3a,#e06565)", to: "chen_dev@163.com", time: "今天 09:18",
+          html: `<p>协议层验证结果同步：</p><ul><li><strong>IMAP：</strong>163 登录后自动发送 <code>ID</code> 命令，彻底解决 <code>Unsafe Login</code>；中文文件夹经 <code>utf7-imap</code> 解码。</li><li><strong>POP3：</strong>基于 <code>tokio-rustls</code> 自建约 200 行异步客户端，完整支持 <code>UIDL</code> 去重与 RFC 1939 dot-stuffing 反转义。</li><li><strong>托盘与通知：</strong>Tauri v2 <code>TrayIconBuilder</code> + <code>CloseRequested</code> 隐藏到托盘，配 <code>tauri-plugin-notification</code> 原生通知。</li></ul>`
+        }]
+      },
+      {
+        id: "m3", accountId: "gmail", folder: "inbox", group: "今天",
+        sender: "Tauri Weekly", senderRole: "每周技术通讯", email: "digest@tauri-weekly.dev",
+        initials: "T", avatarBg: "linear-gradient(135deg,#5b4ce6,#8b5cf6)", time: "07:30",
+        subject: "第 128 期：Windows 11 轻量化桌面与沙箱隔离",
+        preview: "本期聚焦 Tauri v2 权限系统、无边框圆角与 DOMPurify + sandbox iframe 防追踪实践。",
+        unread: true, starred: false, tags: ["订阅"], hasRemoteImages: true,
+        attachments: [],
+        messages: [{
+          sender: "Tauri Weekly", email: "digest@tauri-weekly.dev", initials: "T", avatarBg: "linear-gradient(135deg,#5b4ce6,#8b5cf6)", to: "chen.lin@gmail.com", time: "今天 07:30",
+          html: `<p>本周精选 Windows 桌面开发与安全渲染实践：</p><div data-remote-slot></div><p>HTML 邮件渲染应始终坚持：<code>DOMPurify</code> 清洗 + 禁用 <code>allow-scripts</code> 的 <code>sandbox</code> iframe + 拦截远程追踪像素。</p>`
+        }]
+      },
+      {
+        id: "m4", accountId: "self", folder: "inbox", group: "昨天",
+        sender: "电子发票平台", senderRole: "财务通知", email: "invoice@billing.cloud",
+        initials: "票", avatarBg: "linear-gradient(135deg,#198754,#38b276)", time: "昨天 19:22",
+        subject: "【电子普通发票】自建节点月度账单 ¥168.00",
+        preview: "您的 2026 年 12 月账单发票已开具，可在「过滤规则」中点击试运行体验自动归档至报销单据。",
+        unread: false, starred: false, tags: ["财务"], hasRemoteImages: false,
+        attachments: [{ name: "电子发票_202612_168元.pdf", size: "184 KB", type: "pdf" }],
+        messages: [{
+          sender: "电子发票平台", email: "invoice@billing.cloud", initials: "票", avatarBg: "linear-gradient(135deg,#198754,#38b276)", to: "chen@mail.myhost.dev", time: "昨天 19:22",
+          html: `<p>您好，您的 <strong>2026 年 12 月</strong>电子普通发票（价税合计 <strong>¥168.00</strong>）已开具，请查收附件 PDF。</p>`
+        }]
+      },
+      {
+        id: "m5", accountId: "gmail", folder: "scheduled", group: "今天",
+        sender: "我 → 合作伙伴", senderRole: "定时队列", email: "partner@example.com",
+        initials: "定", avatarBg: "linear-gradient(135deg,#b45309,#f59e0b)", time: "明天 09:00",
+        scheduledAt: "明天 09:00",
+        subject: "关于 Q1 Windows 桌面端内测邀请",
+        preview: "计划于明天早上 09:00 自动发出，可在阅读区随时取消定时或改为立即发送。",
+        unread: false, starred: false, tags: ["工作"], hasRemoteImages: false,
+        attachments: [],
+        messages: [{
+          sender: "我（待发送）", email: "chen.lin@gmail.com", initials: "陈", avatarBg: "linear-gradient(135deg,#2558d9,#6366f1)", to: "partner@example.com", time: "定时：明天 09:00",
+          html: `<p>各位朋友，我们将在下周开启小范围 Windows 桌面邮箱客户端内测，重点验证 QQ / 163 / Gmail / 自建多账号体验。</p>`
+        }]
+      },
+      {
+        id: "m6", accountId: "qq", folder: "drafts", group: "更早",
+        sender: "草稿 · 待完善", senderRole: "本地草稿", email: "team@example.com",
+        initials: "草", avatarBg: "linear-gradient(135deg,#64748b,#94a3b8)", time: "12月22日",
+        subject: "发版说明草稿：v0.1.0 内测版本",
+        preview: "待补充 Windows 10/11 安装包 SHA-256 校验值与反馈入口。",
+        unread: false, starred: false, tags: ["工作"], hasRemoteImages: false,
+        attachments: [],
+        messages: [{ sender: "我（草稿）", email: "28419302@qq.com", initials: "陈", avatarBg: "linear-gradient(135deg,#64748b,#94a3b8)", to: "team@example.com", time: "12月22日", html: `<p>待补充安装校验与已知问题列表…</p>` }]
+      }
+    ];
+
+    const state = {
+      account: "all",
+      folder: "inbox",
+      tag: null,
+      filter: "all",
+      query: "",
+      threadMode: true,          // 会话聚合开关（true=聚合，false=单封平铺）
+      selectedId: "m1",
+      selectedMsgIdx: null,      // 平铺模式下指向具体第几封消息
+      mails: structuredClone(INITIAL_MAILS),
+      rules: [
+        { id: "r1", enabled: true, field: "sender", value: "invoice@billing.cloud", action: "move:cf-receipt", label: "移入「报销单据」并标财务" },
+        { id: "r2", enabled: true, field: "sender", value: "digest@tauri-weekly.dev", action: "archive_mute", label: "跳过收件箱归档且静音通知" }
+      ],
+      loadedImages: new Set(),
+      expandedThreads: new Set(),
+      settingsTab: "accounts",
+      selectedProvider: "qq",
+      providerProto: "imap",
+      undoSeconds: 5,
+      closeToTray: true,
+      nativeNotify: true,
+      quietHours: false,
+      blockRemoteImages: true,
+      preset: "auto",
+      paletteIndex: 0,
+      paletteItems: [],
+      composeTo: [],
+      composeAttachments: []
+    };
+
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    function escapeHtml(str) { return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+    /* =====================================================================
+     * 3. 列表视图计算（支持「聚合邮件」与「单封平铺」双模式）
+     * ===================================================================== */
+    function getFilteredMailGroups() {
+      return state.mails.filter((m) => {
+        if (state.account !== "all" && m.accountId !== state.account) return false;
+        if (state.tag) { if (!m.tags.includes(state.tag)) return false; }
+        else if (state.folder === "starred") { if (!m.starred || m.folder === "trash") return false; }
+        else if (state.folder === "cf-design") { if (!m.tags.includes("工作")) return false; }
+        else if (state.folder === "cf-receipt") { if (!m.tags.includes("财务")) return false; }
+        else if (m.folder !== state.folder) return false;
+
+        if (state.filter === "unread" && !m.unread) return false;
+        if (state.filter === "starred" && !m.starred) return false;
+        if (state.filter === "attachment" && !m.attachments.length) return false;
+        if (state.query.trim()) {
+          const q = state.query.trim().toLowerCase();
+          if (!(m.subject + m.sender + m.email + m.preview).toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function getDisplayRows() {
+      const mails = getFilteredMailGroups();
+      if (state.threadMode) {
+        return mails.map((m) => ({ key: m.id, mail: m, msgIdx: null, sender: m.sender, time: m.time, preview: m.preview, count: m.messages.length }));
+      }
+      // 平铺模式：将每个多往来会话拆分为独立列表条目
+      const rows = [];
+      mails.forEach((m) => {
+        for (let i = m.messages.length - 1; i >= 0; i--) {
+          const msg = m.messages[i];
+          rows.push({
+            key: `${m.id}::${i}`, mail: m, msgIdx: i, sender: msg.sender, time: msg.time.replace("今天 ", ""),
+            preview: msg.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), count: 1
+          });
+        }
+      });
+      return rows;
+    }
+
+    function countBadge(folderId) {
+      return state.mails.filter((m) => {
+        if (state.account !== "all" && m.accountId !== state.account) return false;
+        if (folderId === "starred") return m.starred && m.folder !== "trash";
+        if (folderId === "scheduled" || folderId === "drafts") return m.folder === folderId;
+        return m.folder === folderId && m.unread;
+      }).length;
+    }
+
+    /* =====================================================================
+     * 4. 渲染函数
+     * ===================================================================== */
+    // 「全部收件箱 / 全部账号」共用的叠层聚合线性图标（与 assets/logo-mark.svg 同源）
+    const ALL_INBOX_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5h9"/><path d="M5.5 7.5h13"/><rect x="3" y="10.5" width="18" height="10" rx="2.2"/><path d="M3.6 11.4L11.2 16a1.6 1.6 0 0 0 1.6 0l7.6-4.6"/></svg>`;
+
+    function renderAccountSwitcher() {
+      const av = $("#currentAccAvatar");
+      if (state.account === "all") {
+        // 统一视图显示叠层收件箱图标，不再显示汉字“全”
+        av.innerHTML = ALL_INBOX_ICON_SVG;
+        av.style.background = "var(--brand-grad)";
+        $("#currentAccName").textContent = "全部收件箱";
+        $("#currentAccEmail").textContent = `已统一聚合 ${ACCOUNTS.length} 个邮箱`;
+      } else {
+        const a = ACCOUNTS.find((x) => x.id === state.account);
+        av.textContent = a.badge; av.style.background = a.color;
+        $("#currentAccName").textContent = a.name;
+        $("#currentAccEmail").textContent = a.email;
+      }
+      const menu = $("#accountMenu");
+      menu.innerHTML = `
+        <button class="acc-opt ${state.account === "all" ? "active" : ""}" data-acc="all">
+          <span class="acc-all-icon">${ALL_INBOX_ICON_SVG}</span>
+          <span style="flex:1;font-weight:600;">全部收件箱（统一视图）</span>
+        </button>
+        <div class="menu-divider"></div>
+        ${ACCOUNTS.map((a) => `
+          <button class="acc-opt ${state.account === a.id ? "active" : ""}" data-acc="${a.id}">
+            <span class="acc-dot" style="background:${a.color};"></span>
+            <span style="flex:1;min-width:0;">
+              <div style="font-weight:600;">${a.name}</div>
+              <div style="font-size:11px;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;">${a.email}</div>
+            </span>
+          </button>`).join("")}
+        <div class="menu-divider"></div>
+        <button class="acc-opt" id="menuAddAccBtn">+ 添加 QQ / 163 / Gmail / 自建…</button>`;
+      menu.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { state.account = b.dataset.acc; menu.classList.remove("open"); renderAll(); }));
+      menu.querySelector("#menuAddAccBtn").addEventListener("click", () => { menu.classList.remove("open"); openSettings("accounts"); });
+    }
+
+    function renderSidebar() {
+      const folderHtml = FOLDERS.map((f) => {
+        const c = countBadge(f.id);
+        const cls = f.id === "inbox" ? "primary" : f.id === "scheduled" ? "sched" : "";
+        return `<button class="nav-item ${!state.tag && state.folder === f.id ? "active" : ""}" data-folder="${f.id}" title="${f.label}"><svg class="icon" viewBox="0 0 24 24">${f.icon}</svg><span class="nav-label hide-rail">${f.label}</span>${c > 0 ? `<span class="nav-count ${cls}">${c}</span>` : ""}</button>`;
+      }).join("");
+      const customHtml = CUSTOM_FOLDERS.map((f) => `<button class="nav-item ${!state.tag && state.folder === f.id ? "active" : ""}" data-folder="${f.id}" title="${f.label}"><svg class="icon" viewBox="0 0 24 24">${f.icon}</svg><span class="nav-label hide-rail">${f.label}</span></button>`).join("");
+      const tagHtml = TAGS.map((t) => `<button class="nav-item ${state.tag === t.id ? "active" : ""}" data-tag="${t.id}" title="${t.id}"><span class="tag-dot" style="background:${t.color};"></span><span class="nav-label hide-rail">${t.id}</span></button>`).join("");
+      $("#sidebarNav").innerHTML = `${folderHtml}<div class="nav-section-title hide-rail">文件夹</div>${customHtml}<div class="nav-section-title hide-rail">标签</div>${tagHtml}`;
+      $("#sidebarNav").querySelectorAll("[data-folder]").forEach((b) => b.addEventListener("click", () => { state.folder = b.dataset.folder; state.tag = null; document.documentElement.dataset.drawer = "closed"; document.documentElement.dataset.mobileView = "list"; renderAll(); }));
+      $("#sidebarNav").querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => { state.tag = b.dataset.tag; document.documentElement.dataset.drawer = "closed"; document.documentElement.dataset.mobileView = "list"; renderAll(); }));
+    }
+
+    function renderMailList() {
+      const rows = getDisplayRows();
+      const title = state.tag ? `标签：${state.tag}` : (FOLDERS.find((f) => f.id === state.folder) || CUSTOM_FOLDERS.find((f) => f.id === state.folder) || { label: "收件箱" }).label;
+      $("#viewTitle").textContent = title;
+      const unread = getFilteredMailGroups().filter((m) => m.unread).length;
+      $("#viewSubtitle").textContent = state.threadMode ? (unread ? `${unread} 封未读 · 会话聚合` : `共 ${rows.length} 组会话`) : `${rows.length} 封 · 平铺视图`;
+      $("#toggleThreadBtn").classList.toggle("active", state.threadMode);
+
+      if (rows.length && !rows.some((r) => r.mail.id === state.selectedId)) {
+        state.selectedId = rows[0].mail.id; state.selectedMsgIdx = rows[0].msgIdx;
+      }
+      const container = $("#mailList");
+      if (!rows.length) {
+        container.innerHTML = `<div class="list-empty"><div class="empty-circle"><svg class="icon icon-lg" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div>当前视图暂无邮件</div></div>`;
+        return;
+      }
+      let html = "";
+      ["今天", "昨天", "更早"].forEach((g) => {
+        const gRows = rows.filter((r) => r.mail.group === g);
+        if (!gRows.length) return;
+        html += `<div class="date-group-label"><span>${g}</span></div>`;
+        gRows.forEach((r) => {
+          const m = r.mail;
+          const acc = ACCOUNTS.find((a) => a.id === m.accountId);
+          const sel = m.id === state.selectedId && (state.threadMode || r.msgIdx === state.selectedMsgIdx);
+          html += `
+            <article class="mail-item ${m.unread ? "unread" : ""} ${sel ? "selected" : ""}" data-id="${m.id}" data-midx="${r.msgIdx ?? ""}">
+              ${m.unread ? '<span class="unread-dot"></span>' : ""}
+              <div class="avatar" style="background:${m.avatarBg};">${m.initials}${state.account === "all" && acc ? `<span class="avatar-acc-ring" style="background:${acc.color};" title="${acc.name}"></span>` : ""}</div>
+              <div class="mail-body-col">
+                <div class="mail-row-top">
+                  <span class="mail-sender">${escapeHtml(r.sender)}</span>
+                  ${r.count > 1 ? `<span class="thread-badge">${r.count}</span>` : ""}
+                  <span class="mail-time">${r.time}</span>
+                </div>
+                <div class="mail-subject">${escapeHtml(m.subject)}</div>
+                <div class="mail-snippet">${escapeHtml(r.preview)}</div>
+                <div class="mail-meta-row">
+                  ${m.scheduledAt ? `<span class="meta-pill sched">定时 · ${m.scheduledAt}</span>` : ""}
+                  ${m.attachments.length ? `<span class="meta-pill">${m.attachments.length} 个附件</span>` : ""}
+                  ${m.tags.slice(0, 2).map((t) => `<span class="meta-pill">${t}</span>`).join("")}
+                  ${m.starred ? '<span class="star-mark"><svg class="icon icon-sm icon-filled" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>' : ""}
+                </div>
+              </div>
+              <div class="hover-actions" onclick="event.stopPropagation()">
+                <button class="icon-btn" data-act="archive" data-id="${m.id}" title="归档 (E)"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/></svg></button>
+                <button class="icon-btn" data-act="star" data-id="${m.id}" title="标星 (S)" style="${m.starred ? "color:var(--star);" : ""}"><svg class="icon icon-sm ${m.starred ? "icon-filled" : ""}" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+                <button class="icon-btn danger" data-act="trash" data-id="${m.id}" title="删除"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+              </div>
+            </article>`;
+        });
+      });
+      container.innerHTML = html;
+      container.querySelectorAll(".mail-item").forEach((el) => el.addEventListener("click", () => {
+        const m = state.mails.find((x) => x.id === el.dataset.id);
+        state.selectedId = m.id;
+        state.selectedMsgIdx = el.dataset.midx === "" ? null : Number(el.dataset.midx);
+        m.unread = false;
+        if (["m", "c"].includes(document.documentElement.dataset.size)) document.documentElement.dataset.mobileView = "detail";
+        renderAll();
+      }));
+      container.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => handleMailAction(b.dataset.act, b.dataset.id)));
+    }
+
+    function renderReader() {
+      const card = $("#readerCard");
+      const mail = getFilteredMailGroups().find((m) => m.id === state.selectedId);
+      if (!mail) {
+        card.innerHTML = `<div class="list-empty"><div class="empty-circle"><svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M4 6l8 6 8-6"/><rect x="3" y="5" width="18" height="14" rx="2.5"/></svg></div><div>选择邮件开始阅读，或按 <kbd>C</kbd> 撰写新邮件</div></div>`;
+        return;
+      }
+      const acc = ACCOUNTS.find((a) => a.id === mail.accountId);
+      const showRemoteBlocked = state.blockRemoteImages && mail.hasRemoteImages && !state.loadedImages.has(mail.id);
+      const msgList = state.threadMode || state.selectedMsgIdx === null ? mail.messages : [mail.messages[state.selectedMsgIdx] || mail.messages[mail.messages.length - 1]];
+
+      const threadHtml = msgList.map((msg, idx) => {
+        const isLast = idx === msgList.length - 1;
+        const expanded = isLast || state.expandedThreads.has(`${mail.id}-${idx}`);
+        let bodyHtml = msg.html;
+        if (bodyHtml.includes("data-remote-slot")) {
+          bodyHtml = bodyHtml.replace('<div data-remote-slot></div>', showRemoteBlocked
+            ? `<div class="remote-img-box">远程图片已拦截（防止追踪像素泄露阅读状态与 IP）</div>`
+            : `<div class="remote-img-loaded"><div><div style="font-size:11px;opacity:0.8;">TAURI WEEKLY · #128</div><div style="font-size:18px;font-weight:700;">打造轻盈优雅的 Windows 桌面邮箱</div></div></div>`);
+        }
+        if (!expanded) {
+          return `<div class="thread-msg collapsed" data-toggle-thread="${mail.id}-${idx}"><div class="msg-head"><div class="avatar" style="width:24px;height:24px;font-size:11px;background:${msg.avatarBg};">${msg.initials}</div><div class="msg-meta"><div class="msg-sender-line"><span class="msg-sender-name">${msg.sender}</span><span class="msg-sender-addr">${escapeHtml(msg.html.replace(/<[^>]+>/g, "").trim())}</span></div></div><span class="msg-time">${msg.time}</span></div></div>`;
+        }
+        return `
+          <div class="thread-msg">
+            <div class="msg-head" ${!isLast ? `style="cursor:pointer;" data-toggle-thread="${mail.id}-${idx}"` : ""}>
+              <div class="avatar" style="background:${msg.avatarBg};">${msg.initials}</div>
+              <div class="msg-meta">
+                <div class="msg-sender-line"><span class="msg-sender-name">${msg.sender}</span><span class="msg-sender-addr">&lt;${msg.email}&gt;</span></div>
+                <div class="msg-recipients">发送至 ${msg.to} · 经 ${acc ? `${acc.name} (${acc.proto.split(" ")[0]})` : "默认账号"}</div>
+              </div>
+              <span class="msg-time">${msg.time}</span>
+            </div>
+            <div class="msg-body">${bodyHtml}${isLast ? `<div class="sandbox-hint">已在安全沙箱中渲染 · 脚本已禁用</div>` : ""}</div>
+            ${isLast && mail.attachments.length ? `<div class="attachments-wrap"><div class="grid-24 compact-gap">${mail.attachments.map((att) => `<div class="att-card col-12" data-att="${att.name}"><div class="att-icon ${att.type}">${att.type.toUpperCase()}</div><div class="att-info"><div class="att-name">${att.name}</div><div class="att-size">${att.size} · 点击下载</div></div></div>`).join("")}</div></div>` : ""}
+          </div>`;
+      }).join("");
+
+      card.innerHTML = `
+        <div class="reader-toolbar">
+          <div class="toolbar-group">
+            <button class="toolbar-btn back-btn" id="backToListBtn"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg><span>返回</span></button>
+            <button class="toolbar-btn" id="rArchiveBtn"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5" rx="1"/></svg><span class="toolbar-label">归档</span></button>
+            <button class="toolbar-btn" id="rTrashBtn"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg><span class="toolbar-label">删除</span></button>
+            <div class="toolbar-sep"></div>
+            <button class="icon-btn" id="rUnreadBtn" title="切换已读/未读 (U)"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 6l8 6 8-6"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+            <button class="icon-btn" id="rStarBtn" title="标星 (S)" style="${mail.starred ? "color:var(--star);" : ""}"><svg class="icon icon-sm ${mail.starred ? "icon-filled" : ""}" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          </div>
+          <div class="toolbar-group">
+            <button class="toolbar-btn accent" id="rReplyBtn">回复</button>
+            <button class="toolbar-btn" id="rForwardBtn">转发</button>
+          </div>
+        </div>
+        <div class="reader-scroll scroll-area">
+          <div class="reader-inner">
+            <div class="reader-header-block">
+              <h1 class="reader-subject">${escapeHtml(mail.subject)}</h1>
+              <div class="reader-tags">
+                ${acc ? `<span class="tag-pill"><span class="acc-dot" style="background:${acc.color};width:6px;height:6px;"></span>${acc.name}</span>` : ""}
+                ${mail.tags.map((t) => `<span class="tag-pill">${t}</span>`).join("")}
+                ${state.threadMode && mail.messages.length > 1 ? `<span class="tag-pill">已聚合 ${mail.messages.length} 封</span>` : ""}
+              </div>
+            </div>
+            ${mail.scheduledAt ? `<div class="banner"><span>此邮件已定时于 <strong>${mail.scheduledAt}</strong> 自动发送</span><div style="display:flex;gap:8px;"><button class="banner-btn" id="cancelSchedBtn">取消定时并编辑</button><button class="banner-btn" id="sendNowBtn">立即发送</button></div></div>` : ""}
+            ${showRemoteBlocked ? `<div class="banner"><span>已拦截外部远程图片，防止发件方追踪你的阅读状态与 IP。</span><button class="banner-btn" id="loadRemoteBtn">加载图片</button></div>` : ""}
+            <div class="thread-stack">${threadHtml}</div>
+          </div>
+        </div>
+        <div class="quick-reply-dock">
+          <input class="quick-reply-input" id="quickReplyInput" type="text" placeholder="快速回复 ${escapeHtml(mail.sender)}…（回车发送，${state.undoSeconds}s 内可撤销）" />
+          <button class="btn-primary" id="quickReplySendBtn">发送</button>
+        </div>`;
+
+      $("#backToListBtn").addEventListener("click", () => { document.documentElement.dataset.mobileView = "list"; });
+      $("#rArchiveBtn").addEventListener("click", () => handleMailAction("archive", mail.id));
+      $("#rTrashBtn").addEventListener("click", () => handleMailAction("trash", mail.id));
+      $("#rUnreadBtn").addEventListener("click", () => handleMailAction("read", mail.id));
+      $("#rStarBtn").addEventListener("click", () => handleMailAction("star", mail.id));
+      $("#rReplyBtn").addEventListener("click", () => openComposer({ to: mail.email, subject: `Re: ${mail.subject}`, from: mail.accountId }));
+      $("#rForwardBtn").addEventListener("click", () => openComposer({ to: "", subject: `Fwd: ${mail.subject}`, from: mail.accountId }));
+      if ($("#loadRemoteBtn")) $("#loadRemoteBtn").addEventListener("click", () => { state.loadedImages.add(mail.id); renderReader(); });
+      if ($("#cancelSchedBtn")) $("#cancelSchedBtn").addEventListener("click", () => {
+        state.mails = state.mails.filter((x) => x.id !== mail.id);
+        renderAll();
+        openComposer({ to: mail.email, subject: mail.subject, from: mail.accountId, body: mail.messages[0].html.replace(/<[^>]+>/g, "") });
+        showToast("已取消定时并恢复至编辑器");
+      });
+      if ($("#sendNowBtn")) $("#sendNowBtn").addEventListener("click", () => { mail.folder = "sent"; delete mail.scheduledAt; renderAll(); showToast("已转入即时发送队列"); });
+      card.querySelectorAll("[data-toggle-thread]").forEach((el) => el.addEventListener("click", () => { const k = el.dataset.toggleThread; state.expandedThreads.has(k) ? state.expandedThreads.delete(k) : state.expandedThreads.add(k); renderReader(); }));
+      card.querySelectorAll("[data-att]").forEach((el) => el.addEventListener("click", () => showToast(`已模拟下载：${el.dataset.att}`)));
+
+      const sendQuick = () => {
+        const val = $("#quickReplyInput").value.trim();
+        if (!val) return showToast("请输入回复内容");
+        sendMailWithUndo({ accountId: mail.accountId, to: mail.email, subject: `Re: ${mail.subject}`, body: val });
+        mail.messages.push({ sender: "我", email: acc ? acc.email : "", initials: "陈", avatarBg: "linear-gradient(135deg,#1d6f5c,#2a9179)", to: mail.sender, time: "刚刚", html: `<p>${escapeHtml(val)}</p>` });
+        $("#quickReplyInput").value = "";
+        renderReader();
+      };
+      $("#quickReplySendBtn").addEventListener("click", sendQuick);
+      $("#quickReplyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendQuick(); });
+    }
+
+    function renderSupportPane() {
+      const pane = $("#supportPane");
+      const mail = getFilteredMailGroups().find((m) => m.id === state.selectedId);
+      const size = document.documentElement.dataset.size || "l";
+      if (!mail) { pane.innerHTML = ""; return; }
+      const ratioMap = { xl: "3 : 5 : 12 : 4", l: "4 : 6 : 14", e: "Rail + 8 : 16", m: "Rail + 24", c: "抽屉 + 24" };
+      const stName = (STYLES.find((s) => s.id === document.documentElement.dataset.style) || STYLES[0]).name;
+
+      pane.innerHTML = `
+        <div class="support-card">
+          <div class="support-card-title"><span>发件人</span></div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="avatar" style="width:40px;height:40px;background:${mail.avatarBg};">${mail.initials}</div>
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:600;">${mail.sender}</div>
+              <div style="font-size:11px;color:var(--text-tertiary);">${mail.senderRole || mail.email}</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);word-break:break-all;">${mail.email}</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn-secondary" style="justify-content:center;" id="spNewMailBtn">给 TA 发邮件</button>
+            <button class="btn-secondary" style="justify-content:center;" id="spCreateRuleBtn">按发件人建过滤规则</button>
+          </div>
+        </div>
+        ${mail.attachments.length ? `
+          <div class="support-card">
+            <div class="support-card-title"><span>本会话附件</span><span>${mail.attachments.length}</span></div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${mail.attachments.map((att) => `<div class="att-card" data-sp-att="${att.name}"><div class="att-icon ${att.type}" style="width:28px;height:28px;font-size:9px;">${att.type.toUpperCase()}</div><div class="att-info"><div class="att-name">${att.name}</div><div class="att-size">${att.size}</div></div></div>`).join("")}
+            </div>
+          </div>` : ""}
+        <div class="support-card">
+          <div class="support-card-title"><span>规范与状态</span></div>
+          <div class="spec-kv"><span>当前风格</span><strong>${stName}</strong></div>
+          <div class="spec-kv"><span>M3 尺寸分级</span><strong>${size.toUpperCase()}</strong></div>
+          <div class="spec-kv"><span>24 栏比例</span><strong>${ratioMap[size]}</strong></div>
+          <div class="spec-kv"><span>会话聚合</span><strong>${state.threadMode ? "开启" : "平铺"}</strong></div>
+          <div class="spec-kv"><span>撤销发送</span><strong>${state.undoSeconds}s</strong></div>
+        </div>`;
+
+      $("#spNewMailBtn").addEventListener("click", () => openComposer({ to: mail.email, from: mail.accountId }));
+      $("#spCreateRuleBtn").addEventListener("click", () => openSettings("rules", mail.email));
+      pane.querySelectorAll("[data-sp-att]").forEach((el) => el.addEventListener("click", () => showToast(`已模拟下载：${el.dataset.spAtt}`)));
+    }
+
+    function handleMailAction(act, id) {
+      const m = state.mails.find((x) => x.id === id);
+      if (!m) return;
+      if (act === "star") { m.starred = !m.starred; showToast(m.starred ? "已加星标" : "已取消星标"); }
+      else if (act === "read") { m.unread = !m.unread; showToast(m.unread ? "已标为未读" : "已标为已读"); }
+      else if (act === "archive") { m.folder = "archive"; showToast("已归档", "撤销", () => { m.folder = "inbox"; renderAll(); }); }
+      else if (act === "trash") { const prev = m.folder; m.folder = "trash"; showToast("已移入废纸篓", "撤销", () => { m.folder = prev; renderAll(); }); }
+      renderAll();
+    }
+
+    function renderAll() { renderAccountSwitcher(); renderSidebar(); renderMailList(); renderReader(); renderSupportPane(); }
+
+    /* =====================================================================
+     * 5. 撰写、撤销发送、定时发送
+     * ===================================================================== */
+    function renderComposeChips() {
+      $("#compToChips").innerHTML = state.composeTo.map((addr, i) => `<span class="recipient-chip">${escapeHtml(addr)}<button type="button" data-rm="${i}">×</button></span>`).join("");
+      $("#compToChips").querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { state.composeTo.splice(Number(b.dataset.rm), 1); renderComposeChips(); }));
+      $("#compAttachments").innerHTML = state.composeAttachments.map((n, i) => `<span class="meta-pill">${n} <button type="button" data-rm-att="${i}">×</button></span>`).join("");
+      $("#compAttachments").querySelectorAll("[data-rm-att]").forEach((b) => b.addEventListener("click", () => { state.composeAttachments.splice(Number(b.dataset.rmAtt), 1); renderComposeChips(); }));
+    }
+
+    function openComposer({ to = "", subject = "", body = "", from = "qq" } = {}) {
+      $("#compFrom").innerHTML = ACCOUNTS.map((a) => `<option value="${a.id}">${a.name} &lt;${a.email}&gt;</option>`).join("");
+      $("#compFrom").value = from;
+      state.composeTo = to ? [to] : [];
+      state.composeAttachments = [];
+      $("#compSubject").value = subject;
+      $("#compEditor").value = body;
+      $("#composerTitle").textContent = subject || "新邮件";
+      renderComposeChips();
+      $("#composer").classList.remove("minimized");
+      $("#composer").classList.add("open");
+      setTimeout(() => (to ? $("#compEditor").focus() : $("#compToInput").focus()), 60);
+    }
+
+    function sendMailWithUndo({ accountId, to, subject, body }) {
+      const id = "sent-" + Date.now();
+      const acc = ACCOUNTS.find((a) => a.id === accountId) || ACCOUNTS[0];
+      state.mails.unshift({
+        id, accountId: acc.id, folder: "sent", group: "今天", sender: `我 → ${to}`, email: to,
+        initials: "陈", avatarBg: "linear-gradient(135deg,#1d6f5c,#2a9179)", time: "刚刚",
+        subject: subject || "（无主题）", preview: (body || "（空正文）").slice(0, 60),
+        unread: false, starred: false, tags: [], hasRemoteImages: false, attachments: [],
+        messages: [{ sender: "我", email: acc.email, initials: "陈", avatarBg: "linear-gradient(135deg,#1d6f5c,#2a9179)", to, time: "刚刚", html: `<p>${escapeHtml(body || "").replace(/\n/g, "<br/>")}</p>` }]
+      });
+      renderSidebar();
+      showToast(`正在发送…（${state.undoSeconds} 秒内可撤销）`, "撤销发送", () => {
+        state.mails = state.mails.filter((x) => x.id !== id);
+        renderAll();
+        openComposer({ to, subject, body, from: accountId });
+      }, state.undoSeconds * 1000);
+    }
+
+    function scheduleMail(label) {
+      const pending = $("#compToInput").value.trim();
+      if (pending) state.composeTo.push(pending);
+      const to = state.composeTo.join(", ") || "partner@example.com";
+      const subject = $("#compSubject").value.trim() || "（无主题）";
+      const body = $("#compEditor").value.trim();
+      const acc = ACCOUNTS.find((a) => a.id === $("#compFrom").value) || ACCOUNTS[0];
+      state.mails.unshift({
+        id: "sched-" + Date.now(), accountId: acc.id, folder: "scheduled", group: "今天",
+        sender: `我 → ${to}`, email: to, initials: "定", avatarBg: "linear-gradient(135deg,#b45309,#f59e0b)",
+        time: label, scheduledAt: label, subject, preview: body.slice(0, 60) || "已加入定时发送队列。",
+        unread: false, starred: false, tags: [], hasRemoteImages: false, attachments: [],
+        messages: [{ sender: "我（待发送）", email: acc.email, initials: "陈", avatarBg: "linear-gradient(135deg,#2558d9,#6366f1)", to, time: `定时：${label}`, html: `<p>${escapeHtml(body || "（空正文）").replace(/\n/g, "<br/>")}</p>` }]
+      });
+      $("#scheduleMenu").classList.remove("open");
+      $("#composer").classList.remove("open", "maximized", "minimized");
+      state.folder = "scheduled"; state.tag = null;
+      renderAll();
+      showToast(`已加入「待发送」队列：${label}`);
+    }
+
+    /* =====================================================================
+     * 6. 设置中心（账号/协议向导、5 风格、过滤规则、托盘通知、规范）
+     * ===================================================================== */
+    const SETTINGS_TITLES = { accounts: "账号与协议（QQ / 163 / Gmail / 自建）", appearance: "外观与多风格主题", rules: "本地过滤规则引擎", tray: "系统托盘与原生通知", tokens: "间距规范与快捷键" };
+
+    function openSettings(tab = "accounts", prefillSender = "") {
+      state.settingsTab = tab;
+      state.prefillRuleSender = prefillSender;
+      $("#settingsOverlay").classList.add("open");
+      $$("[data-stab]").forEach((b) => b.classList.toggle("active", b.dataset.stab === tab));
+      renderSettingsBody();
+    }
+    function closeSettings() { $("#settingsOverlay").classList.remove("open"); }
+
+    function runRulesNow() {
+      let matched = 0;
+      state.rules.filter((r) => r.enabled).forEach((rule) => {
+        state.mails.forEach((m) => {
+          if (m.folder !== "inbox") return;
+          const hay = (rule.field === "sender" ? m.email + m.sender : m.subject).toLowerCase();
+          if (hay.includes(rule.value.toLowerCase())) {
+            matched++;
+            if (rule.action === "move:cf-receipt" && !m.tags.includes("财务")) m.tags.push("财务");
+            if (rule.action === "archive_mute") m.folder = "archive";
+            if (rule.action === "star") m.starred = true;
+            if (rule.action === "read") m.unread = false;
+          }
+        });
+      });
+      renderAll();
+      showToast(matched > 0 ? `过滤规则已执行：命中并处理 ${matched} 封邮件` : "当前收件箱无新命中邮件");
+    }
+
+    function renderSettingsBody() {
+      $("#settingsTitle").textContent = SETTINGS_TITLES[state.settingsTab];
+      const body = $("#settingsBody");
+      const root = document.documentElement;
+
+      if (state.settingsTab === "accounts") {
+        const presets = {
+          qq: { name: "QQ 邮箱", imap: "imap.qq.com:993", pop3: "pop.qq.com:995", smtp: "smtp.qq.com:465", tip: "需在 QQ 邮箱网页版开启服务并填写 16 位授权码（非 QQ 密码）" },
+          163: { name: "网易 163", imap: "imap.163.com:993", pop3: "pop.163.com:995", smtp: "smtp.163.com:465", tip: "IMAP 登录后自动发送 ID 命令规避 Unsafe Login；使用客户端授权码" },
+          gmail: { name: "Gmail", imap: "imap.gmail.com:993", pop3: "pop.gmail.com:995", smtp: "smtp.gmail.com:465", tip: "推荐使用 OAuth2 浏览器安全授权，亦兼容应用专用密码" },
+          self: { name: "自建邮箱", imap: "mail.example.com:993", pop3: "mail.example.com:995", smtp: "mail.example.com:465", tip: "支持自定义 SSL/TLS 或 STARTTLS 端口与自签证书提示" }
+        };
+        const p = presets[state.selectedProvider];
+        body.innerHTML = `
+          <div class="setting-card">
+            ${ACCOUNTS.map((a) => `
+              <div class="setting-row">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <div class="acc-avatar" style="background:${a.color};width:32px;height:32px;">${a.badge}</div>
+                  <div><div class="setting-title">${a.name} · ${a.email}</div><div class="setting-desc">${a.proto} · 凭据托管至 Windows 凭据管理器</div></div>
+                </div>
+                <span class="status-chip done">已连接</span>
+              </div>`).join("")}
+          </div>
+          <div class="setting-card">
+            <div class="setting-title">添加账号向导（24 栏 · 4 等分预设）</div>
+            <div class="grid-24 compact-gap">
+              ${[["qq", "QQ 邮箱", "IMAP / POP3"], ["163", "网易 163", "IMAP(ID) / POP3"], ["gmail", "Gmail", "OAuth2 / IMAP"], ["self", "自建邮箱", "IMAP / SMTP / POP3"]].map(([id, n, d]) => `
+                <button class="provider-tile col-6 ${state.selectedProvider === id ? "active" : ""}" data-prov="${id}"><strong>${n}</strong><span>${d}</span></button>`).join("")}
+            </div>
+            <div class="grid-24 compact-gap" style="margin-top:4px;">
+              <div class="col-12" style="display:flex;flex-direction:column;gap:4px;">
+                <span class="setting-desc">收信协议</span>
+                <div class="dock-seg" style="width:fit-content;">
+                  <button class="dock-btn ${state.providerProto === "imap" ? "active" : ""}" data-proto="imap">IMAP（双向同步）</button>
+                  <button class="dock-btn ${state.providerProto === "pop3" ? "active" : ""}" data-proto="pop3">POP3（UIDL 增量）</button>
+                </div>
+              </div>
+              <div class="col-12" style="display:flex;flex-direction:column;gap:4px;">
+                <span class="setting-desc">服务器 / 端口预设</span>
+                <input class="field-input" value="${state.providerProto === "imap" ? p.imap : p.pop3}  /  SMTP ${p.smtp}" readonly />
+              </div>
+            </div>
+            <div class="setting-desc">${p.tip}${state.providerProto === "pop3" ? " · POP3 默认开启「在服务器保留副本」。" : ""}</div>
+          </div>`;
+        body.querySelectorAll("[data-prov]").forEach((b) => b.addEventListener("click", () => { state.selectedProvider = b.dataset.prov; renderSettingsBody(); }));
+        body.querySelectorAll("[data-proto]").forEach((b) => b.addEventListener("click", () => { state.providerProto = b.dataset.proto; renderSettingsBody(); }));
+      } else if (state.settingsTab === "appearance") {
+        body.innerHTML = `
+          <div class="setting-card">
+            <div class="setting-title">设计风格（5 套高定主题 × 浅/深双色）</div>
+            <div class="grid-24 compact-gap">
+              ${STYLES.map((s) => `
+                <button class="style-tile col-8 ${root.dataset.style === s.id ? "active" : ""}" data-set-style="${s.id}">
+                  <span class="style-card-swatch" style="background:${s.swatch};"></span>
+                  <div><div class="setting-title">${s.name}</div><div class="setting-desc">${s.desc}</div></div>
+                </button>`).join("")}
+            </div>
+          </div>
+          <div class="setting-card">
+            <div class="setting-row"><div><div class="setting-title">明暗模式</div><div class="setting-desc">可同步 Windows 系统浅色 / 深色模式</div></div>
+              <div class="dock-seg"><button class="dock-btn ${root.dataset.theme === "light" ? "active" : ""}" data-st="light">浅色</button><button class="dock-btn ${root.dataset.theme === "dark" ? "active" : ""}" data-st="dark">深色</button></div>
+            </div>
+            <div class="setting-row"><div><div class="setting-title">窗口背景材质</div><div class="setting-desc">Mica 温润低耗、Acrylic 玻璃通透、纯色利落</div></div>
+              <div class="dock-seg"><button class="dock-btn ${root.dataset.material === "mica" ? "active" : ""}" data-sm="mica">Mica</button><button class="dock-btn ${root.dataset.material === "acrylic" ? "active" : ""}" data-sm="acrylic">Acrylic</button><button class="dock-btn ${root.dataset.material === "solid" ? "active" : ""}" data-sm="solid">纯色</button></div>
+            </div>
+            <div class="setting-row"><div><div class="setting-title">列表密度</div><div class="setting-desc">舒适 / 紧凑，仅切换 Spacing Token</div></div>
+              <div class="dock-seg"><button class="dock-btn ${root.dataset.density === "comfortable" ? "active" : ""}" data-sd="comfortable">舒适</button><button class="dock-btn ${root.dataset.density === "compact" ? "active" : ""}" data-sd="compact">紧凑</button></div>
+            </div>
+          </div>`;
+        body.querySelectorAll("[data-set-style]").forEach((b) => b.addEventListener("click", () => { setMode("style", b.dataset.setStyle); renderSettingsBody(); renderSupportPane(); }));
+        body.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", () => { setMode("theme", b.dataset.st); renderSettingsBody(); }));
+        body.querySelectorAll("[data-sm]").forEach((b) => b.addEventListener("click", () => { setMode("material", b.dataset.sm); renderSettingsBody(); }));
+        body.querySelectorAll("[data-sd]").forEach((b) => b.addEventListener("click", () => { setMode("density", b.dataset.sd); renderSettingsBody(); }));
+      } else if (state.settingsTab === "rules") {
+        body.innerHTML = `
+          <div class="setting-card">
+            <div class="setting-row">
+              <div><div class="setting-title">已有过滤规则（${state.rules.length}）</div><div class="setting-desc">新邮件落库时按顺序本地匹配执行，零云端上传</div></div>
+              <button class="btn-secondary" id="runRulesBtn">立即试运行规则</button>
+            </div>
+            ${state.rules.map((r) => `
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">当「${r.field === "sender" ? "发件人" : "主题"}」包含 <code>${escapeHtml(r.value)}</code></div>
+                  <div class="setting-desc">→ ${r.label}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <button class="toggle ${r.enabled ? "on" : ""}" data-rtoggle="${r.id}"></button>
+                  <button class="btn-danger-ghost" data-rdel="${r.id}">删除</button>
+                </div>
+              </div>`).join("")}
+          </div>
+          <div class="setting-card">
+            <div class="setting-title">新建过滤规则</div>
+            <div class="grid-24 compact-gap">
+              <div class="col-6"><select id="newRuleField" class="field-input"><option value="sender">发件人包含</option><option value="subject">主题包含</option></select></div>
+              <div class="col-10"><input id="newRuleValue" class="field-input" placeholder="如：@company.com 或 账单" value="${escapeHtml(state.prefillRuleSender || "")}" /></div>
+              <div class="col-8"><select id="newRuleAction" class="field-input">
+                <option value="star">自动标星</option>
+                <option value="read">标记已读</option>
+                <option value="move:cf-receipt">移入报销单据</option>
+                <option value="archive_mute">跳过收件箱且静音</option>
+              </select></div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;"><button class="btn-primary" style="height:32px;" id="addRuleBtn">添加规则</button></div>
+          </div>`;
+        $("#runRulesBtn").addEventListener("click", runRulesNow);
+        body.querySelectorAll("[data-rtoggle]").forEach((b) => b.addEventListener("click", () => { const r = state.rules.find((x) => x.id === b.dataset.rtoggle); r.enabled = !r.enabled; renderSettingsBody(); }));
+        body.querySelectorAll("[data-rdel]").forEach((b) => b.addEventListener("click", () => { state.rules = state.rules.filter((x) => x.id !== b.dataset.rdel); renderSettingsBody(); }));
+        $("#addRuleBtn").addEventListener("click", () => {
+          const val = $("#newRuleValue").value.trim();
+          if (!val) return showToast("请输入匹配关键词");
+          const actMap = { star: "自动标星", read: "标记已读", "move:cf-receipt": "移入「报销单据」并标财务", archive_mute: "跳过收件箱归档且静音通知" };
+          const act = $("#newRuleAction").value;
+          state.rules.push({ id: "r-" + Date.now(), enabled: true, field: $("#newRuleField").value, value: val, action: act, label: actMap[act] });
+          state.prefillRuleSender = "";
+          renderSettingsBody();
+          showToast("已新增本地过滤规则");
+        });
+      } else if (state.settingsTab === "tray") {
+        body.innerHTML = `
+          <div class="setting-card">
+            <div class="setting-row"><div><div class="setting-title">关闭窗口时最小化到系统托盘</div><div class="setting-desc">后台持续通过 IMAP IDLE / POP3 定时查收新邮件</div></div><button class="toggle ${state.closeToTray ? "on" : ""}" id="tCloseTray"></button></div>
+            <div class="setting-row"><div><div class="setting-title">Windows 原生新邮件通知</div><div class="setting-desc">点击通知直接打开对应邮件；被规则归档/静音的邮件自动抑制</div></div><button class="toggle ${state.nativeNotify ? "on" : ""}" id="tNative"></button></div>
+            <div class="setting-row"><div><div class="setting-title">免打扰时段（22:00 – 08:00）</div><div class="setting-desc">夜间静默收信不弹 Toast 通知</div></div><button class="toggle ${state.quietHours ? "on" : ""}" id="tQuiet"></button></div>
+            <div class="setting-row"><div><div class="setting-title">默认启用聚合邮件（会话视图）</div><div class="setting-desc">按 Message-ID / In-Reply-To / References 归并往来</div></div><button class="toggle ${state.threadMode ? "on" : ""}" id="tThread"></button></div>
+            <div class="setting-row"><div><div class="setting-title">撤销发送等待时长</div><div class="setting-desc">发送后暂存本地队列，倒计时内可撤回编辑</div></div>
+              <div class="dock-seg">${[5, 10, 15, 30].map((s) => `<button class="dock-btn ${state.undoSeconds === s ? "active" : ""}" data-undo="${s}">${s}s</button>`).join("")}</div>
+            </div>
+          </div>
+          <div><button class="btn-secondary" id="stPreviewWinToast">预览 Windows 原生新邮件通知</button></div>`;
+        $("#tCloseTray").addEventListener("click", () => { state.closeToTray = !state.closeToTray; renderSettingsBody(); });
+        $("#tNative").addEventListener("click", () => { state.nativeNotify = !state.nativeNotify; renderSettingsBody(); });
+        $("#tQuiet").addEventListener("click", () => { state.quietHours = !state.quietHours; renderSettingsBody(); });
+        $("#tThread").addEventListener("click", () => { state.threadMode = !state.threadMode; renderSettingsBody(); renderAll(); });
+        body.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => { state.undoSeconds = Number(b.dataset.undo); renderSettingsBody(); renderAll(); }));
+        $("#stPreviewWinToast").addEventListener("click", showWinToast);
+      } else {
+        const scale = [["--space-025", 2, "Carbon $spacing-01"], ["--space-050", 4, "Fluent 2 基础单位"], ["--space-100", 8, "Carbon/Atlassian/Ant 基数"], ["--space-150", 12, "卡片内距"], ["--space-200", 16, "24 栅格 Gutter"], ["--space-300", 24, "正文留白"], ["--space-500", 40, "标题栏高度"], ["--space-600", 48, "工具栏高度"], ["--space-800", 64, "M3 窄轨宽度"]];
+        body.innerHTML = `
+          <div class="setting-card"><div class="setting-title">统一间距阶梯（Atlassian × Carbon × Fluent 4px）</div><div style="display:flex;flex-direction:column;gap:8px;">
+            ${scale.map(([n, px, d]) => `<div class="token-bar-row"><span class="token-name">${n}</span><span class="token-px">${px}px</span><div class="token-block" style="width:${Math.min(180, px * 2.5)}px;"></div><span style="color:var(--text-tertiary);font-size:11px;">${d}</span></div>`).join("")}
+          </div></div>
+          <div class="setting-card"><div class="setting-title">快捷键速查</div><div class="grid-24 compact-gap">
+            ${[["命令面板", "Ctrl+K"], ["撰写邮件", "C"], ["上一/下一封", "K / J"], ["归档", "E"], ["星标", "S"], ["已读/未读", "U"], ["快速筛选", "/"], ["关闭弹窗", "Esc"]].map(([k, v]) => `<div class="shortcut-row col-12"><span>${k}</span><kbd>${v}</kbd></div>`).join("")}
+          </div></div>`;
+      }
+    }
+
+    /* =====================================================================
+     * 7. 命令面板、通知、自适应断点与事件绑定
+     * ===================================================================== */
+    function buildPaletteItems(kw) {
+      const q = kw.trim().toLowerCase();
+      const cmds = [
+        { group: "快捷操作", title: "撰写新邮件", sub: "C", run: () => openComposer() },
+        { group: "快捷操作", title: `切换会话聚合（当前：${state.threadMode ? "开启" : "平铺"}）`, sub: "聚合邮件", run: () => { state.threadMode = !state.threadMode; renderAll(); } },
+        { group: "快捷操作", title: "预览 Windows 原生新邮件通知", sub: "Toast", run: showWinToast },
+        { group: "快捷操作", title: "打开本地过滤规则", sub: "规则引擎", run: () => openSettings("rules") },
+        { group: "快捷操作", title: "开启 / 关闭 24 栏栅格叠加层", sub: "Ant Design", run: toggleGridOverlay },
+        ...STYLES.map((s) => ({ group: "切换风格主题", title: `切换为「${s.name}」风格`, sub: s.desc, run: () => setMode("style", s.id) })),
+        ...FOLDERS.map((f) => ({ group: "跳转文件夹", title: `前往「${f.label}」`, sub: "文件夹", run: () => { state.folder = f.id; state.tag = null; renderAll(); } })),
+        ...state.mails.map((m) => ({ group: "邮件", title: m.subject, sub: m.sender, run: () => { state.folder = m.folder; state.tag = null; state.selectedId = m.id; m.unread = false; renderAll(); } }))
+      ];
+      return q ? cmds.filter((c) => (c.title + c.sub + c.group).toLowerCase().includes(q)) : cmds.slice(0, 12);
+    }
+    function renderPalette() {
+      const list = $("#paletteList");
+      state.paletteItems = buildPaletteItems($("#paletteInput").value);
+      if (state.paletteIndex >= state.paletteItems.length) state.paletteIndex = 0;
+      let lastG = "";
+      list.innerHTML = state.paletteItems.map((it, i) => {
+        const g = it.group !== lastG ? `<div class="palette-group">${it.group}</div>` : ""; lastG = it.group;
+        return `${g}<button class="palette-item ${i === state.paletteIndex ? "active" : ""}" data-pi="${i}"><span class="p-title">${escapeHtml(it.title)}</span><span class="p-sub">${escapeHtml(it.sub)}</span></button>`;
+      }).join("") || `<div style="padding:24px;text-align:center;color:var(--text-tertiary);">无匹配项</div>`;
+      list.querySelectorAll("[data-pi]").forEach((b) => b.addEventListener("click", () => { const it = state.paletteItems[Number(b.dataset.pi)]; closePalette(); it.run(); }));
+    }
+    function openPalette() { $("#paletteOverlay").classList.add("open"); $("#paletteInput").value = ""; state.paletteIndex = 0; renderPalette(); setTimeout(() => $("#paletteInput").focus(), 20); }
+    function closePalette() { $("#paletteOverlay").classList.remove("open"); }
+
+    function setMode(attr, val) {
+      document.documentElement.dataset[attr] = val;
+      const seg = $(`.dock-seg[data-control="${attr}"]`);
+      if (seg) seg.querySelectorAll(".dock-btn").forEach((b) => b.classList.toggle("active", b.dataset.value === val));
+      if (attr === "theme") {
+        $("#themeIcon").innerHTML = val === "dark"
+          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/>'
+          : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+      }
+      if (attr === "style") renderSupportPane();
+    }
+    function toggleGridOverlay() {
+      const on = document.documentElement.dataset.showGrid === "on";
+      document.documentElement.dataset.showGrid = on ? "off" : "on";
+      $("#gridOverlayToggleBtn").classList.toggle("active", !on);
+    }
+    function applySizeClass() {
+      const w = $("#appWindow").getBoundingClientRect().width;
+      const next = state.preset === "auto" ? (w >= 1600 ? "xl" : w >= 1200 ? "l" : w >= 840 ? "e" : w >= 600 ? "m" : "c") : state.preset;
+      document.documentElement.dataset.size = next;
+      if (next !== "c") document.documentElement.dataset.drawer = "closed";
+      renderSupportPane();
+    }
+    function setPreset(p) {
+      state.preset = p;
+      if (p === "auto") delete document.documentElement.dataset.preset;
+      else document.documentElement.dataset.preset = p;
+      $$("[data-preset-seg] .dock-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === p));
+      if (p === "xl") delete document.documentElement.dataset.support;
+      setTimeout(applySizeClass, 240); applySizeClass();
+    }
+    function showToast(text, actionLabel, onAction, duration = 2600) {
+      const el = document.createElement("div"); el.className = "toast";
+      el.innerHTML = `<span>${escapeHtml(text)}</span>${actionLabel ? `<button class="toast-action">${escapeHtml(actionLabel)}</button>` : ""}`;
+      $("#toastWrap").appendChild(el);
+      let done = false; const rm = () => { if (!done) { done = true; el.remove(); } };
+      if (actionLabel && onAction) el.querySelector(".toast-action").addEventListener("click", () => { rm(); onAction(); });
+      setTimeout(rm, duration);
+    }
+    function showWinToast() {
+      const wt = $("#winToast");
+      const m = state.mails[0];
+      $("#winToastSender").textContent = `${m.sender} · QQ 邮箱`;
+      $("#winToastSubject").textContent = m.subject;
+      wt.classList.add("open");
+      clearTimeout(window._wtTimer);
+      window._wtTimer = setTimeout(() => wt.classList.remove("open"), 4500);
+    }
+
+    function bindEvents() {
+      $("#gridOverlay").innerHTML = Array.from({ length: 24 }, (_, i) => `<div class="grid-col-guide" data-col="${i + 1}"></div>`).join("");
+      $$(".dock-seg[data-control]").forEach((seg) => seg.querySelectorAll(".dock-btn").forEach((b) => b.addEventListener("click", () => setMode(seg.dataset.control, b.dataset.value))));
+      $$("[data-preset-seg] .dock-btn").forEach((b) => b.addEventListener("click", () => setPreset(b.dataset.preset)));
+      $("#gridOverlayToggleBtn").addEventListener("click", toggleGridOverlay);
+      $("#previewNotifyBtn").addEventListener("click", showWinToast);
+      $("#winToastClose").addEventListener("click", (e) => { e.stopPropagation(); $("#winToast").classList.remove("open"); });
+      $("#winToast").addEventListener("click", () => { $("#winToast").classList.remove("open"); state.folder = "inbox"; state.selectedId = state.mails[0].id; renderAll(); });
+
+      $("#toggleSidebarBtn").addEventListener("click", () => {
+        const root = document.documentElement;
+        if (root.dataset.size === "c") root.dataset.drawer = root.dataset.drawer === "open" ? "closed" : "open";
+        else root.dataset.sidebar = root.dataset.sidebar === "rail" ? "open" : "rail";
+      });
+      $("#toggleSupportBtn").addEventListener("click", () => {
+        const root = document.documentElement;
+        const open = root.dataset.size === "xl" ? root.dataset.support !== "closed" : root.dataset.support === "open";
+        root.dataset.support = open ? "closed" : "open";
+      });
+      $("#toggleThreadBtn").addEventListener("click", () => {
+        state.threadMode = !state.threadMode;
+        showToast(state.threadMode ? "已开启聚合邮件（按会话线程）" : "已切换为单封邮件平铺");
+        renderAll();
+      });
+      $("#openPaletteBtn").addEventListener("click", openPalette);
+      $("#syncBtn").addEventListener("click", () => {
+        $("#syncBtn").classList.add("syncing"); $("#syncText").textContent = "查收中…";
+        setTimeout(() => { $("#syncBtn").classList.remove("syncing"); $("#syncText").textContent = "刚刚同步"; showToast("已完成 QQ / 163 / Gmail / 自建邮箱增量同步"); }, 850);
+      });
+      $("#themeBtn").addEventListener("click", () => setMode("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+      $("#openSettingsTopBtn").addEventListener("click", () => openSettings("accounts"));
+      $("#openSettingsBtn").addEventListener("click", () => openSettings("accounts"));
+      $("#openRulesNavBtn").addEventListener("click", () => openSettings("rules"));
+      $("#winMinBtn").addEventListener("click", () => showToast("正式版调用 Tauri window.minimize()"));
+      $("#winMaxBtn").addEventListener("click", () => { document.documentElement.dataset.window = document.documentElement.dataset.window === "full" ? "framed" : "full"; setTimeout(applySizeClass, 240); });
+      $("#winCloseBtn").addEventListener("click", () => showToast("已最小化至系统托盘（后台继续查收邮件）"));
+
+      $("#accountTrigger").addEventListener("click", (e) => { e.stopPropagation(); $("#accountMenu").classList.toggle("open"); });
+      document.addEventListener("click", () => { $("#accountMenu").classList.remove("open"); $("#scheduleMenu").classList.remove("open"); });
+
+      $("#filterChips").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+        state.filter = c.dataset.filter;
+        $("#filterChips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === c));
+        renderMailList(); renderReader();
+      }));
+      $("#listSearchInput").addEventListener("input", (e) => { state.query = e.target.value; $("#clearSearchBtn").style.display = state.query ? "grid" : "none"; renderMailList(); renderReader(); });
+      $("#clearSearchBtn").addEventListener("click", () => { state.query = ""; $("#listSearchInput").value = ""; $("#clearSearchBtn").style.display = "none"; renderMailList(); renderReader(); });
+      $("#markAllReadBtn").addEventListener("click", () => { getFilteredMailGroups().forEach((m) => (m.unread = false)); renderAll(); showToast("当前视图已全部标为已读"); });
+      $("#densityQuickBtn").addEventListener("click", () => { setMode("density", document.documentElement.dataset.density === "compact" ? "comfortable" : "compact"); });
+
+      $("#composeBtn").addEventListener("click", () => openComposer());
+      $("#compMinBtn").addEventListener("click", (e) => { e.stopPropagation(); $("#composer").classList.remove("maximized"); $("#composer").classList.toggle("minimized"); });
+      $("#composerHead").addEventListener("click", () => $("#composer").classList.remove("minimized"));
+      $("#compMaxBtn").addEventListener("click", (e) => { e.stopPropagation(); $("#composer").classList.remove("minimized"); $("#composer").classList.toggle("maximized"); });
+      $("#compCloseBtn").addEventListener("click", (e) => { e.stopPropagation(); $("#composer").classList.remove("open", "maximized", "minimized"); });
+      $("#compSubject").addEventListener("input", (e) => { $("#composerTitle").textContent = e.target.value || "新邮件"; });
+      $("#toggleCcBtn").addEventListener("click", () => { $("#ccRow").style.display = $("#ccRow").style.display === "none" ? "flex" : "none"; });
+      $("#compToInput").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === ",") && e.target.value.trim()) { e.preventDefault(); state.composeTo.push(e.target.value.trim().replace(/,$/, "")); e.target.value = ""; renderComposeChips(); } });
+      $("#compAttachBtn").addEventListener("click", () => { const n = `附件_${state.composeAttachments.length + 1}.pdf`; state.composeAttachments.push(n); renderComposeChips(); });
+      $("#compSaveDraftBtn").addEventListener("click", () => { $("#composer").classList.remove("open", "maximized", "minimized"); showToast("已保存至本地草稿箱"); });
+      $("#compSendBtn").addEventListener("click", () => {
+        const p = $("#compToInput").value.trim(); if (p) state.composeTo.push(p);
+        const to = state.composeTo.join(", ") || "zhixia.lin@studio.design";
+        $("#composer").classList.remove("open", "maximized", "minimized");
+        sendMailWithUndo({ accountId: $("#compFrom").value, to, subject: $("#compSubject").value.trim() || "（无主题）", body: $("#compEditor").value.trim() });
+      });
+      $("#compScheduleBtn").addEventListener("click", (e) => { e.stopPropagation(); $("#scheduleMenu").classList.toggle("open"); });
+      $("#scheduleMenu").addEventListener("click", (e) => e.stopPropagation());
+      $("#scheduleMenu").querySelectorAll("[data-sched]").forEach((b) => b.addEventListener("click", () => scheduleMail(b.dataset.sched)));
+      $("#confirmCustomSchedBtn").addEventListener("click", () => {
+        const v = $("#customSchedInput").value;
+        scheduleMail(v ? v.replace("T", " ") : "明天 10:00");
+      });
+
+      $("#paletteOverlay").addEventListener("click", (e) => { if (e.target.id === "paletteOverlay") closePalette(); });
+      $("#paletteInput").addEventListener("input", () => { state.paletteIndex = 0; renderPalette(); });
+      $("#paletteInput").addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); state.paletteIndex = (state.paletteIndex + 1) % Math.max(1, state.paletteItems.length); renderPalette(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); state.paletteIndex = (state.paletteIndex - 1 + state.paletteItems.length) % state.paletteItems.length; renderPalette(); }
+        else if (e.key === "Enter" && state.paletteItems[state.paletteIndex]) { e.preventDefault(); const it = state.paletteItems[state.paletteIndex]; closePalette(); it.run(); }
+      });
+
+      $("#closeSettingsBtn").addEventListener("click", closeSettings);
+      $("#settingsOverlay").addEventListener("click", (e) => { if (e.target.id === "settingsOverlay") closeSettings(); });
+      $$("[data-stab]").forEach((b) => b.addEventListener("click", () => { state.settingsTab = b.dataset.stab; $$("[data-stab]").forEach((x) => x.classList.toggle("active", x === b)); renderSettingsBody(); }));
+
+      let dragging = false;
+      $("#paneResizer").addEventListener("mousedown", (e) => { dragging = true; $("#paneResizer").classList.add("dragging"); e.preventDefault(); });
+      window.addEventListener("mousemove", (e) => { if (!dragging) return; const rect = $("#listPane").getBoundingClientRect(); document.documentElement.style.setProperty("--list-w", `${Math.min(520, Math.max(280, Math.round((e.clientX - rect.left) / 4) * 4))}px`); });
+      window.addEventListener("mouseup", () => { dragging = false; $("#paneResizer").classList.remove("dragging"); });
+
+      new ResizeObserver(() => { if (state.preset === "auto") applySizeClass(); }).observe($("#appWindow"));
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#paletteOverlay").classList.contains("open") ? closePalette() : openPalette(); return; }
+        if (e.key === "Escape") { closePalette(); closeSettings(); return; }
+        if (["input", "textarea", "select"].includes((document.activeElement?.tagName || "").toLowerCase())) return;
+        const k = e.key.toLowerCase();
+        const rows = getDisplayRows(); const idx = rows.findIndex((r) => r.mail.id === state.selectedId);
+        if (k === "j" && rows.length) { const n = rows[Math.min(rows.length - 1, idx + 1)]; state.selectedId = n.mail.id; n.mail.unread = false; renderAll(); }
+        else if (k === "k" && rows.length) { const p = rows[Math.max(0, idx - 1)]; state.selectedId = p.mail.id; p.mail.unread = false; renderAll(); }
+        else if (k === "c") openComposer();
+        else if (k === "/") { e.preventDefault(); $("#listSearchInput").focus(); }
+        else if (k === "s" && state.selectedId) handleMailAction("star", state.selectedId);
+        else if (k === "e" && state.selectedId) handleMailAction("archive", state.selectedId);
+        else if (k === "u" && state.selectedId) handleMailAction("read", state.selectedId);
+      });
+    }
+
+    bindEvents();
+    applySizeClass();
+    renderAll();
+  </script>
+</body>
+</html>
