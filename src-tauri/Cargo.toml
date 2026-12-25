@@ -1,6 +1,6 @@
 [package]
 name = "orden-mail"
-version = "0.1.2"
+version = "0.1.3"
 description = "序邮 (OrdenMail) — 面向 Windows 11 的轻量多风格桌面邮箱客户端"
 authors = ["OrdenMail"]
 edition = "2021"

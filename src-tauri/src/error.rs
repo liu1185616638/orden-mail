@@ -12,6 +12,9 @@ pub enum AppError {
     #[error("邮件协议错误：{0}")]
     Protocol(String),
 
+    #[error("{0}")]
+    Update(String),
+
     #[error("系统凭据管理器错误：{0}")]
     Keyring(String),
 

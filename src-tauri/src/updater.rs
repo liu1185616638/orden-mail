@@ -56,7 +56,7 @@ fn build_http_client(timeout_secs: u64) -> AppResult<reqwest::Client> {
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(timeout_secs))
         .build()
-        .map_err(|e| AppError::Protocol(format!("初始化更新 HTTP 客户端失败：{e}")))
+        .map_err(|e| AppError::Update(format!("初始化更新 HTTP 客户端失败：{e}")))
 }
 
 /// 获取更新包专属本地临时目录（%TEMP%/OrdenMail-Update）
@@ -204,19 +204,19 @@ pub async fn check_github_update() -> AppResult<UpdateCheckResult> {
         .header("X-GitHub-Api-Version", "2022-11-28")
         .send()
         .await
-        .map_err(|e| AppError::Protocol(format!("连接 GitHub 检查更新失败：{e}")))?;
+        .map_err(|e| AppError::Update(format!("连接 GitHub 检查更新失败：{e}")))?;
 
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND {
         return Err(AppError::NotFound("GitHub 仓库暂未发布正式版本".into()));
     }
     if status == reqwest::StatusCode::FORBIDDEN || status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        return Err(AppError::Protocol(
+        return Err(AppError::Update(
             "GitHub API 请求频率受限，请稍后重试或直接前往 GitHub 页面查看".into(),
         ));
     }
     if !status.is_success() {
-        return Err(AppError::Protocol(format!(
+        return Err(AppError::Update(format!(
             "GitHub 返回异常状态码：HTTP {}",
             status.as_u16()
         )));
@@ -225,7 +225,7 @@ pub async fn check_github_update() -> AppResult<UpdateCheckResult> {
     let release: GithubRelease = resp
         .json()
         .await
-        .map_err(|e| AppError::Protocol(format!("解析 GitHub Release 响应失败：{e}")))?;
+        .map_err(|e| AppError::Update(format!("解析 GitHub Release 响应失败：{e}")))?;
 
     let latest_version = normalize_version(&release.tag_name);
     let has_update = is_newer_version(CURRENT_VERSION, &latest_version);
@@ -277,10 +277,10 @@ pub async fn download_update(
         .get(&url)
         .send()
         .await
-        .map_err(|e| AppError::Protocol(format!("从 GitHub 下载安装包失败：{e}")))?;
+        .map_err(|e| AppError::Update(format!("从 GitHub 下载安装包失败：{e}")))?;
 
     if !resp.status().is_success() {
-        return Err(AppError::Protocol(format!(
+        return Err(AppError::Update(format!(
             "下载安装包返回 HTTP {}",
             resp.status().as_u16()
         )));
@@ -300,12 +300,12 @@ pub async fn download_update(
         if cancel_flag.load(Ordering::Relaxed) {
             drop(file);
             let _ = tokio::fs::remove_file(&part_path).await;
-            return Err(AppError::Protocol("已取消更新下载".into()));
+            return Err(AppError::Update("已取消更新下载".into()));
         }
 
         let chunk = chunk_res.map_err(|e| {
             let _ = std::fs::remove_file(&part_path);
-            AppError::Protocol(format!("下载数据流中断：{e}"))
+            AppError::Update(format!("下载数据流中断：{e}"))
         })?;
 
         file.write_all(&chunk).await?;
@@ -356,7 +356,7 @@ pub async fn download_update(
         let actual_hex = bytes_to_lower_hex(&hasher.finalize());
         if !actual_hex.eq_ignore_ascii_case(expected) {
             let _ = tokio::fs::remove_file(&part_path).await;
-            return Err(AppError::Protocol(
+            return Err(AppError::Update(
                 "安装包 SHA-256 校验未通过，文件可能已损坏，请重新下载".into(),
             ));
         }
@@ -396,6 +396,19 @@ fn bytes_to_lower_hex(bytes: &[u8]) -> String {
     out
 }
 
+/// 剥离 Windows `std::fs::canonicalize` 附加的 `\\?\` 扩展路径前缀：
+/// ShellExecuteW 无法识别 `\\?\C:\...` 前缀，直接传入会返回 SE_ERR_ACCESSDENIED (错误码 5)。
+fn strip_windows_verbatim_prefix(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        stripped.to_string()
+    } else {
+        raw.into_owned()
+    }
+}
+
 /// 启动已下载的安装程序，并主动退出当前序邮进程以便顺利覆盖升级
 pub fn launch_installer_and_exit(app: &AppHandle, installer_path: &str) -> AppResult<()> {
     let path = PathBuf::from(installer_path);
@@ -403,7 +416,7 @@ pub fn launch_installer_and_exit(app: &AppHandle, installer_path: &str) -> AppRe
         return Err(AppError::NotFound("更新安装包已不存在，请重新下载".into()));
     }
 
-    // 安全边界：仅允许执行序邮更新临时目录下的 .exe / .msi 安装包
+    // 安全边界：先用 canonicalize 严格确认目标文件位于序邮更新临时目录内，防止路径穿越
     let canonical_dir = std::fs::canonicalize(update_temp_dir())
         .map_err(|_| AppError::InvalidInput("更新临时目录不可访问".into()))?;
     let canonical_file = std::fs::canonicalize(&path)?;
@@ -419,7 +432,10 @@ pub fn launch_installer_and_exit(app: &AppHandle, installer_path: &str) -> AppRe
         return Err(AppError::InvalidInput("目标文件不是有效的 Windows 安装包".into()));
     }
 
-    shell_open_target(&canonical_file.to_string_lossy())?;
+    // 剥离 `\\?\` 前缀后再交由 ShellExecuteW 启动，避免 Windows Shell 返回错误码 5 (拒绝访问)
+    let launch_path = strip_windows_verbatim_prefix(&canonical_file);
+    let working_dir = strip_windows_verbatim_prefix(&canonical_dir);
+    shell_open_target(&launch_path, Some(&working_dir))?;
 
     // 安装程序拉起后主动退出整个应用进程（包括系统托盘），避免覆盖安装时文件被占用
     let app_handle = app.clone();
@@ -443,11 +459,11 @@ pub fn open_github_release_page(url: Option<String>) -> AppResult<()> {
             "仅允许打开序邮官方 GitHub 仓库页面".into(),
         ));
     }
-    shell_open_target(&target)
+    shell_open_target(&target, None)
 }
 
-/// 通过 Windows 原生 ShellExecuteW 启动安装包或打开 HTTPS 链接（无控制台闪烁）
-fn shell_open_target(target: &str) -> AppResult<()> {
+/// 通过 Windows 原生 ShellExecuteW 启动安装包或打开 HTTPS 链接（支持 UAC 提权且无控制台闪烁）
+fn shell_open_target(target: &str, working_dir: Option<&str>) -> AppResult<()> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::ffi::OsStrExt;
@@ -462,6 +478,12 @@ fn shell_open_target(target: &str) -> AppResult<()> {
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
+        let wide_dir: Option<Vec<u16>> = working_dir.map(|d| {
+            std::ffi::OsStr::new(d)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect()
+        });
         // ShellExecuteW 返回值 > 32 表示成功
         let ret = unsafe {
             ShellExecuteW(
@@ -469,21 +491,27 @@ fn shell_open_target(target: &str) -> AppResult<()> {
                 wide_op.as_ptr(),
                 wide_target.as_ptr(),
                 std::ptr::null(),
-                std::ptr::null(),
+                wide_dir.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()),
                 SW_SHOWNORMAL,
             )
         };
-        if (ret as isize) <= 32 {
-            return Err(AppError::Protocol(format!(
-                "启动系统操作失败（错误码 {}）",
-                ret as isize
+        let code = ret as isize;
+        if code <= 32 {
+            let reason = match code {
+                2 | 3 => "找不到目标安装包文件或路径",
+                5 => "系统拒绝访问（可能被安全软件拦截或取消了权限确认）",
+                31 => "系统未找到可打开该安装包的关联程序",
+                _ => "系统未能启动安装程序",
+            };
+            return Err(AppError::Update(format!(
+                "启动安装程序失败：{reason}（错误码 {code}）"
             )));
         }
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = target;
+        let _ = (target, working_dir);
         Ok(())
     }
 }
@@ -561,5 +589,21 @@ mod tests {
         )
         .is_ok());
         assert!(validate_download_url("https://evil.example.com/setup.exe").is_err());
+    }
+
+    #[test]
+    fn test_strip_windows_verbatim_prefix() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\C:\Temp\OrdenMail_0.1.2_x64-setup.exe")),
+            r"C:\Temp\OrdenMail_0.1.2_x64-setup.exe"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\setup.exe")),
+            r"\\server\share\setup.exe"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(Path::new(r"C:\Temp\setup.exe")),
+            r"C:\Temp\setup.exe"
+        );
     }
 }

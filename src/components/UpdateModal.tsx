@@ -321,6 +321,15 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   立即安装并重启
                 </button>
               </>
+            ) : downloadState === "error" && downloadResult ? (
+              <>
+                <button className="btn-secondary" onClick={onStartDownload}>
+                  重新下载
+                </button>
+                <button className="btn-primary" style={{ height: 32 }} onClick={onInstallNow}>
+                  重试安装
+                </button>
+              </>
             ) : (
               <>
                 <button className="btn-secondary" onClick={onClose}>
