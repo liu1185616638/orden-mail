@@ -132,6 +132,37 @@ export interface AppSettings {
   quietHours: boolean;
   blockRemoteImages: boolean;
   pollIntervalMinutes: number;
+  autoCheckUpdate?: boolean;
+  skippedUpdateVersion?: string | null;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  htmlUrl: string;
+  assetName: string | null;
+  assetUrl: string | null;
+  assetSize: number;
+  assetSha256: string | null;
+}
+
+export interface UpdateDownloadProgress {
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  speedBytesPerSec: number;
+  stage: "downloading" | "verifying" | "completed";
+}
+
+export interface UpdateDownloadResult {
+  filePath: string;
+  fileName: string;
+  sizeBytes: number;
+  sha256Verified: boolean;
 }
 
 export interface SyncSummary {

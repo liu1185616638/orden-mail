@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Bell, Filter, Layers, LayoutGrid, Palette, User, X } from "lucide-react";
+import { ArrowUpCircle, Bell, ExternalLink, Filter, Layers, LayoutGrid, Palette, RefreshCw, User, X } from "lucide-react";
 import { api } from "../api";
 import {
   PROVIDER_PRESETS,
@@ -9,7 +9,8 @@ import {
   type AggregationField,
   type AggregationRule,
   type AppSettings,
-  type MailRule
+  type MailRule,
+  type UpdateCheckResult
 } from "../types";
 import { AGG_FIELD_LABELS } from "../utils/aggregation";
 
@@ -21,10 +22,17 @@ interface SettingsModalProps {
   rules: MailRule[];
   settings: AppSettings;
   showGrid: boolean;
+  appVersion: string;
+  checkingUpdate: boolean;
+  updateInfo: UpdateCheckResult | null;
+  lastCheckError: string | null;
   onClose: () => void;
   onRefreshAll: () => void;
   onUpdateSettings: (next: AppSettings) => void;
   onToggleGrid: () => void;
+  onCheckUpdate: () => void;
+  onOpenUpdateModal: () => void;
+  onOpenReleasePage: (url?: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -34,7 +42,8 @@ const TABS = [
   { id: "aggregation", label: "邮件聚合", icon: Layers },
   { id: "rules", label: "本地过滤规则", icon: Filter },
   { id: "tray", label: "托盘与通知", icon: Bell },
-  { id: "tokens", label: "规范与快捷键", icon: LayoutGrid }
+  { id: "tokens", label: "规范与快捷键", icon: LayoutGrid },
+  { id: "about", label: "关于与更新", icon: ArrowUpCircle }
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -45,10 +54,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   rules,
   settings,
   showGrid,
+  appVersion,
+  checkingUpdate,
+  updateInfo,
+  lastCheckError,
   onClose,
   onRefreshAll,
   onUpdateSettings,
   onToggleGrid,
+  onCheckUpdate,
+  onOpenUpdateModal,
+  onOpenReleasePage,
   onToast
 }) => {
   const [tab, setTab] = useState(initialTab || "accounts");
@@ -598,6 +614,110 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              </>
+            )}
+
+            {tab === "about" && (
+              <>
+                <div className="sub-card p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-[15px] font-semibold">序邮 · OrdenMail</div>
+                      <div className="text-[12px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                        当前版本 v{appVersion} · 更新源：GitHub Releases（liu1185616638/orden-mail）
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        className="btn-secondary"
+                        onClick={() => onOpenReleasePage(updateInfo?.htmlUrl)}
+                      >
+                        <ExternalLink size={13} />
+                        <span>GitHub</span>
+                      </button>
+                      <button
+                        className="btn-primary"
+                        style={{ height: 32 }}
+                        disabled={checkingUpdate}
+                        onClick={onCheckUpdate}
+                      >
+                        <RefreshCw size={13} className={checkingUpdate ? "animate-spin" : ""} />
+                        <span>{checkingUpdate ? "检查中…" : "检查更新"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 最新检查结果反馈卡片 */}
+                  {updateInfo && (
+                    <div
+                      className="flex items-center justify-between gap-3 pt-3 text-[12px]"
+                      style={{ borderTop: "1px solid var(--hairline)" }}
+                    >
+                      {updateInfo.hasUpdate ? (
+                        <>
+                          <div>
+                            <div className="font-semibold" style={{ color: "var(--accent)" }}>
+                              发现新版本 v{updateInfo.latestVersion}（{updateInfo.releaseName}）
+                            </div>
+                            <div className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+                              可直接从 GitHub 下载安装包并在本地校验安装
+                            </div>
+                          </div>
+                          <button className="btn-primary" style={{ height: 30 }} onClick={onOpenUpdateModal}>
+                            查看并更新
+                          </button>
+                        </>
+                      ) : (
+                        <div style={{ color: "var(--ok)" }}>
+                          当前已是最新版本（v{updateInfo.currentVersion}）
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {lastCheckError && (
+                    <div
+                      className="pt-3 text-[12px]"
+                      style={{ borderTop: "1px solid var(--hairline)", color: "var(--danger)" }}
+                    >
+                      上次检查失败：{lastCheckError}
+                    </div>
+                  )}
+                </div>
+
+                <div className="sub-card p-4 flex flex-col gap-3">
+                  <RowSetting
+                    title="每次打开程序时自动检查更新"
+                    desc="启动后在后台静默向 GitHub Releases 查询新版，有更新时自动提醒"
+                  >
+                    <button
+                      className={`toggle ${settings.autoCheckUpdate !== false ? "on" : ""}`}
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          autoCheckUpdate: settings.autoCheckUpdate === false
+                        })
+                      }
+                    />
+                  </RowSetting>
+                  {settings.skippedUpdateVersion && (
+                    <RowSetting
+                      title={`已跳过自动提醒版本：v${settings.skippedUpdateVersion}`}
+                      desc="启动时不再对该版本弹窗，点击右侧可恢复提醒"
+                      border
+                    >
+                      <button
+                        className="btn-secondary"
+                        onClick={() => {
+                          onUpdateSettings({ ...settings, skippedUpdateVersion: null });
+                          onToast("已恢复该版本的启动更新提醒");
+                        }}
+                      >
+                        恢复提醒
+                      </button>
+                    </RowSetting>
+                  )}
                 </div>
               </>
             )}

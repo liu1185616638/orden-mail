@@ -1,6 +1,6 @@
 [package]
 name = "orden-mail"
-version = "0.1.0"
+version = "0.1.1"
 description = "序邮 (OrdenMail) — 面向 Windows 11 的轻量多风格桌面邮箱客户端"
 authors = ["OrdenMail"]
 edition = "2021"
@@ -20,7 +20,7 @@ tauri-plugin-dialog = "2"
 window-vibrancy = "0.6"
 
 # 异步运行时与 TLS 网络
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
 tokio-rustls = "0.26"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-pki-types = "1"
@@ -47,6 +47,10 @@ uuid = { version = "1", features = ["v4"] }
 thiserror = "2"
 base64 = "0.22"
 dirs = "6"
+
+# 应用内自动更新（GitHub Releases API 查询、流式下载、系统代理适配与 SHA-256 校验）
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "stream", "http2", "system-proxy"] }
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 # 调用 Win32 DWM 原生圆角与 ShellExecuteW 打开附件（复用 Cargo.lock 已有版本）

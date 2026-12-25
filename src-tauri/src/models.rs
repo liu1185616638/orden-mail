@@ -177,6 +177,10 @@ fn default_aggregation_rules() -> Vec<AggregationRule> {
     vec![]
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// 全局应用设置（持久化至 SQLite settings 表；新增字段使用 serde(default) 兼容旧库）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -196,6 +200,12 @@ pub struct AppSettings {
     pub quiet_hours: bool,       // 夜间免打扰（22:00–08:00）
     pub block_remote_images: bool,
     pub poll_interval_minutes: u32,
+    /// 启动程序时自动从 GitHub 检查更新（默认开启）
+    #[serde(default = "default_true")]
+    pub auto_check_update: bool,
+    /// 用户主动选择跳过的版本号（仅影响启动自动弹窗，不影响手动检查）
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -214,8 +224,50 @@ impl Default for AppSettings {
             quiet_hours: false,
             block_remote_images: true,
             poll_interval_minutes: 5,
+            auto_check_update: true,
+            skipped_update_version: None,
         }
     }
+}
+
+/// GitHub Release 更新检查结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: String,
+    pub has_update: bool,
+    pub release_name: String,
+    pub release_notes: String,
+    pub published_at: String,
+    pub html_url: String,
+    pub asset_name: Option<String>,
+    pub asset_url: Option<String>,
+    pub asset_size: u64,
+    /// GitHub 返回的预期 SHA-256 十六进制摘要（小写，若无则为 None）
+    pub asset_sha256: Option<String>,
+}
+
+/// 更新包下载实时进度事件载荷（通过 Tauri event `update:download-progress` 推送）
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDownloadProgress {
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub percent: f64,
+    pub speed_bytes_per_sec: u64,
+    /// downloading | verifying | completed
+    pub stage: String,
+}
+
+/// 更新包下载完成结果
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDownloadResult {
+    pub file_path: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub sha256_verified: bool,
 }
 
 /// 同步结果摘要

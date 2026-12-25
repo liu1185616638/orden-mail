@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
 use chrono::Utc;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -8,11 +9,12 @@ use crate::auth;
 use crate::error::{AppError, AppResult};
 use crate::models::{
     Account, AccountInput, AppSettings, AttachmentMeta, ComposeRequest, EmailQuery, EmailRecord,
-    FolderCounts, MailRule, OutboxItem, SyncSummary,
+    FolderCounts, MailRule, OutboxItem, SyncSummary, UpdateCheckResult, UpdateDownloadResult,
 };
 use crate::protocol::{imap, pop3};
 use crate::rules;
 use crate::scheduler::{refresh_tray_tooltip, send_native_notification, sync_all_accounts, AppState};
+use crate::updater;
 
 #[tauri::command]
 pub fn list_accounts(state: State<'_, AppState>) -> AppResult<Vec<Account>> {
@@ -509,6 +511,56 @@ pub fn save_attachment_as(
     let src = ensure_attachment_file(&state, &attachment_id)?;
     std::fs::copy(&src, &dest_path)?;
     Ok(())
+}
+
+/// 返回当前安装包语义化版本号（读取自 Cargo.toml）
+#[tauri::command]
+pub fn get_app_version() -> String {
+    updater::CURRENT_VERSION.to_string()
+}
+
+/// 从 GitHub Releases 检查是否存在更新版本
+#[tauri::command]
+pub async fn check_for_updates() -> AppResult<UpdateCheckResult> {
+    updater::check_github_update().await
+}
+
+/// 从 GitHub 流式下载安装包，下载期间通过 `update:download-progress` 推送进度
+#[tauri::command]
+pub async fn download_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+    filename: String,
+    expected_sha256: Option<String>,
+) -> AppResult<UpdateDownloadResult> {
+    updater::download_update(
+        &app,
+        state.update_cancel.clone(),
+        url,
+        filename,
+        expected_sha256,
+    )
+    .await
+}
+
+/// 取消正在进行的更新下载任务
+#[tauri::command]
+pub fn cancel_update_download(state: State<'_, AppState>) -> AppResult<()> {
+    state.update_cancel.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+/// 启动已下载的 Windows 安装程序并退出当前序邮主进程以完成升级
+#[tauri::command]
+pub fn install_update(app: AppHandle, installer_path: String) -> AppResult<()> {
+    updater::launch_installer_and_exit(&app, &installer_path)
+}
+
+/// 在系统默认浏览器中打开序邮 GitHub Release 页面
+#[tauri::command]
+pub fn open_release_page(url: Option<String>) -> AppResult<()> {
+    updater::open_github_release_page(url)
 }
 
 /// Windows 原生 ShellExecuteW 打开文件（不闪控制台窗口、支持中文与空格路径）

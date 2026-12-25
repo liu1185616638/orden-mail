@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use chrono::{Local, Timelike, Utc};
@@ -15,6 +16,8 @@ use crate::rules;
 pub struct AppState {
     pub db: Arc<Database>,
     pub attachments_dir: PathBuf,
+    /// 控制正在进行的更新下载任务是否中止
+    pub update_cancel: Arc<AtomicBool>,
 }
 
 /// 判断当前本地时间是否处于夜间免打扰时段（22:00–08:00）

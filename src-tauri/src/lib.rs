@@ -7,7 +7,9 @@ mod protocol;
 mod rules;
 mod scheduler;
 mod threading;
+mod updater;
 
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use tauri::{
@@ -39,6 +41,7 @@ pub fn run() {
             app.manage(AppState {
                 db: db.clone(),
                 attachments_dir,
+                update_cancel: Arc::new(AtomicBool::new(false)),
             });
 
             // 应用 Windows 11 原生背景材质（Mica / Acrylic）
@@ -141,6 +144,12 @@ pub fn run() {
             commands::open_attachment,
             commands::reveal_attachment,
             commands::save_attachment_as,
+            commands::get_app_version,
+            commands::check_for_updates,
+            commands::download_update,
+            commands::cancel_update_download,
+            commands::install_update,
+            commands::open_release_page,
         ])
         .run(tauri::generate_context!())
         .expect("启动序邮桌面客户端失败");

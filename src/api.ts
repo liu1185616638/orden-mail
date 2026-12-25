@@ -8,7 +8,9 @@ import type {
   EmailRecord,
   FolderCounts,
   MailRule,
-  SyncSummary
+  SyncSummary,
+  UpdateCheckResult,
+  UpdateDownloadResult
 } from "./types";
 
 /** 判断当前是否运行于 Tauri v2 桌面容器（浏览器纯前端调试时优雅降级） */
@@ -27,7 +29,9 @@ const defaultSettings: AppSettings = {
   nativeNotify: true,
   quietHours: false,
   blockRemoteImages: true,
-  pollIntervalMinutes: 5
+  pollIntervalMinutes: 5,
+  autoCheckUpdate: true,
+  skippedUpdateVersion: null
 };
 
 async function call<T>(cmd: string, args?: Record<string, unknown>, fallback?: () => T): Promise<T> {
@@ -84,5 +88,17 @@ export const api = {
   openAttachment: (attachmentId: string) => call<void>("open_attachment", { attachmentId }),
   revealAttachment: (attachmentId: string) => call<void>("reveal_attachment", { attachmentId }),
   saveAttachmentAs: (attachmentId: string, destPath: string) =>
-    call<void>("save_attachment_as", { attachmentId, destPath })
+    call<void>("save_attachment_as", { attachmentId, destPath }),
+
+  getAppVersion: () => call<string>("get_app_version", undefined, () => "0.1.1"),
+  checkForUpdates: () => call<UpdateCheckResult>("check_for_updates"),
+  downloadUpdate: (url: string, filename: string, expectedSha256?: string | null) =>
+    call<UpdateDownloadResult>("download_update", {
+      url,
+      filename,
+      expectedSha256: expectedSha256 ?? null
+    }),
+  cancelUpdateDownload: () => call<void>("cancel_update_download"),
+  installUpdate: (installerPath: string) => call<void>("install_update", { installerPath }),
+  openReleasePage: (url?: string) => call<void>("open_release_page", { url: url ?? null })
 };

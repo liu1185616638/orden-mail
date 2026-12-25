@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   Archive,
+  ArrowUpCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -44,6 +45,7 @@ import { Composer } from "./components/Composer";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "./components/ContextMenu";
 import { EmailHtmlFrame } from "./components/EmailHtmlFrame";
 import { SettingsModal } from "./components/SettingsModal";
+import { UpdateModal, type UpdateDownloadState } from "./components/UpdateModal";
 import { AGG_FIELD_LABELS, aggregateEmails } from "./utils/aggregation";
 import { cleanSnippet } from "./utils/sanitize";
 import {
@@ -56,7 +58,10 @@ import {
   type EmailRecord,
   type FolderCounts,
   type MailRule,
-  type SizeClass
+  type SizeClass,
+  type UpdateCheckResult,
+  type UpdateDownloadProgress,
+  type UpdateDownloadResult
 } from "./types";
 
 const FOLDERS = [
@@ -87,7 +92,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   nativeNotify: true,
   quietHours: false,
   blockRemoteImages: true,
-  pollIntervalMinutes: 5
+  pollIntervalMinutes: 5,
+  autoCheckUpdate: true,
+  skippedUpdateVersion: null
 };
 
 function formatRelTime(ts: number): string {
@@ -169,6 +176,18 @@ export const App: React.FC = () => {
   const [quickReply, setQuickReply] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  // ---------------- GitHub 自动检查更新与下载状态 ----------------
+  const autoUpdateTriggeredRef = useRef(false);
+  const [appVersion, setAppVersion] = useState("0.1.1");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [lastCheckError, setLastCheckError] = useState<string | null>(null);
+  const [updateDownloadState, setUpdateDownloadState] = useState<UpdateDownloadState>("idle");
+  const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [updateDownloadResult, setUpdateDownloadResult] = useState<UpdateDownloadResult | null>(null);
+  const [updateDownloadError, setUpdateDownloadError] = useState<string | null>(null);
+
   const showToast = useCallback((text: string, actionLabel?: string, onAction?: () => void, ms = 2800) => {
     const id = Date.now();
     setToast({ id, text, actionLabel, onAction });
@@ -226,26 +245,82 @@ export const App: React.FC = () => {
     }
   }, [selectedAccount, folder, activeTag, filterChip, searchQuery, showToast]);
 
-  // 启动加载持久化设置并兼容旧库中缺失或旧格式的聚合规则字段
+  // 检查 GitHub Releases 更新；silent=true 用于启动自动检查（无新版或失败不打扰用户）
+  const runUpdateCheck = useCallback(
+    async (silent: boolean, skippedVersion?: string | null) => {
+      if (!isTauri) {
+        if (!silent) showToast("请在桌面客户端中检查更新");
+        return;
+      }
+      setCheckingUpdate(true);
+      setLastCheckError(null);
+      try {
+        const res = await api.checkForUpdates();
+        setAppVersion(res.currentVersion);
+        setUpdateInfo(res);
+        if (res.hasUpdate) {
+          // 切换到新版本检查结果时若尚未下载完成，则重置下载态
+          setUpdateDownloadState((prev) => (prev === "downloading" ? prev : "idle"));
+          const shouldPopup = !silent || res.latestVersion !== (skippedVersion ?? null);
+          if (shouldPopup) {
+            setUpdateModalOpen(true);
+          }
+        } else if (!silent) {
+          showToast(`当前已是最新版本 v${res.currentVersion}`);
+        }
+      } catch (e) {
+        const msg = String(e);
+        setLastCheckError(msg);
+        if (!silent) {
+          showToast(`检查更新失败：${msg}`);
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [showToast]
+  );
+
+  // 启动加载当前版本号、持久化设置，并按设置执行一次启动自动检查更新
   useEffect(() => {
+    api.getAppVersion().then(setAppVersion).catch(() => {});
+    let autoTimer: number | undefined;
     api
       .loadSettings()
       .then((loaded) => {
         const normalizedRules: AggregationRule[] = (loaded.aggregationRules ?? [])
           .filter((r) => ["sender", "subject", "body"].includes(r.matchField))
           .map((r) => ({ ...r, matchMode: r.matchMode === "all" ? "all" : "any" }));
-        setSettings({
+        const merged: AppSettings = {
           ...DEFAULT_SETTINGS,
           ...loaded,
           aggregationRules: normalizedRules
-        });
+        };
+        setSettings(merged);
+        // 每次启动仅自动向 GitHub 检查一次更新（延迟 1.5s 避免阻塞首屏绘制）
+        if (isTauri && !autoUpdateTriggeredRef.current && merged.autoCheckUpdate !== false) {
+          autoUpdateTriggeredRef.current = true;
+          autoTimer = window.setTimeout(() => {
+            void runUpdateCheck(true, merged.skippedUpdateVersion);
+          }, 1500);
+        }
       })
       .catch(() => {});
+    return () => {
+      if (autoTimer !== undefined) window.clearTimeout(autoTimer);
+    };
+  }, [runUpdateCheck]);
+
+  // 订阅 Tauri 后台事件（邮件同步、托盘撰写、发件失败、更新包下载实时进度）
+  useEffect(() => {
     if (!isTauri) return;
     const unsubs: Array<() => void> = [];
     listen("mail:updated", () => { refreshData(); }).then((u) => unsubs.push(u));
     listen("ui:open-composer", () => { setComposerInit(null); setComposerOpen(true); }).then((u) => unsubs.push(u));
     listen<string>("mail:send-error", (ev) => showToast(`发送失败：${ev.payload}`)).then((u) => unsubs.push(u));
+    listen<UpdateDownloadProgress>("update:download-progress", (ev) => {
+      setUpdateProgress(ev.payload);
+    }).then((u) => unsubs.push(u));
     return () => unsubs.forEach((u) => u());
   }, [refreshData, showToast]);
 
@@ -261,6 +336,78 @@ export const App: React.FC = () => {
       showToast(String(e));
     }
   }, [showToast]);
+
+  // ---------------- 更新下载、取消、安装与跳过操作 ----------------
+  const handleStartUpdateDownload = async () => {
+    if (!updateInfo?.assetUrl || !updateInfo.assetName) {
+      showToast("未找到适配的 Windows 安装包，请前往 GitHub 手动下载");
+      return;
+    }
+    setUpdateDownloadState("downloading");
+    setUpdateDownloadError(null);
+    setUpdateDownloadResult(null);
+    setUpdateProgress({
+      downloadedBytes: 0,
+      totalBytes: updateInfo.assetSize,
+      percent: 0,
+      speedBytesPerSec: 0,
+      stage: "downloading"
+    });
+    try {
+      const result = await api.downloadUpdate(
+        updateInfo.assetUrl,
+        updateInfo.assetName,
+        updateInfo.assetSha256
+      );
+      setUpdateDownloadResult(result);
+      setUpdateDownloadState("downloaded");
+      setUpdateModalOpen(true);
+      showToast(`序邮 v${updateInfo.latestVersion} 已下载完成，点击即可安装升级`);
+    } catch (e) {
+      const msg = String(e);
+      if (msg.includes("已取消")) {
+        setUpdateDownloadState("idle");
+        setUpdateProgress(null);
+        showToast("已取消更新下载");
+      } else {
+        setUpdateDownloadState("error");
+        setUpdateDownloadError(msg);
+      }
+    }
+  };
+
+  const handleCancelUpdateDownload = async () => {
+    try {
+      await api.cancelUpdateDownload();
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!updateDownloadResult?.filePath) return;
+    try {
+      await api.installUpdate(updateDownloadResult.filePath);
+    } catch (e) {
+      setUpdateDownloadState("error");
+      setUpdateDownloadError(String(e));
+      showToast(String(e));
+    }
+  };
+
+  const handleSkipUpdateVersion = (version: string) => {
+    updateSettings({ ...settings, skippedUpdateVersion: version });
+    setUpdateModalOpen(false);
+    showToast(`已跳过 v${version} 的启动提醒，可随时在「设置 → 关于与更新」重新检查`);
+  };
+
+  const handleOpenReleasePage = async (url?: string) => {
+    try {
+      await api.openReleasePage(url);
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
 
   // 规则优先的邮件聚合：命中某封邮件设定的自定义规则则归组，其余按默认会话开关展示
   const displayItems = useMemo(
@@ -610,6 +757,7 @@ export const App: React.FC = () => {
       if (e.key === "Escape") {
         setPaletteOpen(false);
         setSettingsOpen(false);
+        setUpdateModalOpen(false);
         return;
       }
       const tag = (document.activeElement?.tagName || "").toLowerCase();
@@ -720,6 +868,26 @@ export const App: React.FC = () => {
 
         <div className="flex items-center h-full gap-1">
           <div className="flex items-center gap-1 pr-1">
+            {updateInfo?.hasUpdate && (
+              <button
+                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-medium"
+                style={{
+                  background: updateDownloadState === "downloaded" ? "var(--ok-soft)" : "var(--accent-soft)",
+                  color: updateDownloadState === "downloaded" ? "var(--ok)" : "var(--accent)"
+                }}
+                title={`发现新版本 v${updateInfo.latestVersion}，点击查看更新详情`}
+                onClick={() => setUpdateModalOpen(true)}
+              >
+                <ArrowUpCircle size={13} />
+                <span className="hidden md:inline">
+                  {updateDownloadState === "downloading"
+                    ? `下载中 ${Math.round(updateProgress?.percent ?? 0)}%`
+                    : updateDownloadState === "downloaded"
+                      ? `安装 v${updateInfo.latestVersion}`
+                      : `新版本 v${updateInfo.latestVersion}`}
+                </span>
+              </button>
+            )}
             <button
               className="inline-flex items-center gap-1.5 h-7 px-2 rounded-full text-[12px]"
               style={{ color: "var(--text-secondary)" }}
@@ -1386,6 +1554,21 @@ export const App: React.FC = () => {
 
       <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)} />
 
+      <UpdateModal
+        open={updateModalOpen}
+        updateInfo={updateInfo}
+        downloadState={updateDownloadState}
+        progress={updateProgress}
+        downloadResult={updateDownloadResult}
+        errorMsg={updateDownloadError}
+        onClose={() => setUpdateModalOpen(false)}
+        onStartDownload={handleStartUpdateDownload}
+        onCancelDownload={handleCancelUpdateDownload}
+        onInstallNow={handleInstallUpdate}
+        onSkipVersion={handleSkipUpdateVersion}
+        onOpenReleasePage={handleOpenReleasePage}
+      />
+
       <SettingsModal
         open={settingsOpen}
         initialTab={settingsTab}
@@ -1394,10 +1577,20 @@ export const App: React.FC = () => {
         rules={rules}
         settings={settings}
         showGrid={showGrid}
+        appVersion={appVersion}
+        checkingUpdate={checkingUpdate}
+        updateInfo={updateInfo}
+        lastCheckError={lastCheckError}
         onClose={() => { setSettingsOpen(false); setPrefillRuleSender(""); }}
         onRefreshAll={refreshData}
         onUpdateSettings={updateSettings}
         onToggleGrid={() => setShowGrid((v) => !v)}
+        onCheckUpdate={() => void runUpdateCheck(false, settings.skippedUpdateVersion)}
+        onOpenUpdateModal={() => {
+          setSettingsOpen(false);
+          setUpdateModalOpen(true);
+        }}
+        onOpenReleasePage={handleOpenReleasePage}
         onToast={(msg) => showToast(msg)}
       />
 
