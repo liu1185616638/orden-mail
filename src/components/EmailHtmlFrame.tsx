@@ -61,15 +61,19 @@ export const EmailHtmlFrame: React.FC<EmailHtmlFrameProps> = ({
     syncDimensions();
     const doc = iframeRef.current?.contentDocument;
     if (!doc) return;
-    // 远程图片或内联图片异步加载完成后重新校准完整高度
+    // 远程图片或内联 data: 图片异步加载/解码完成后重新校准完整高度
     doc.querySelectorAll("img").forEach((img) => {
       if (!img.complete) {
         img.addEventListener("load", syncDimensions, { once: true });
         img.addEventListener("error", syncDimensions, { once: true });
       }
+      if (typeof img.decode === "function") {
+        img.decode().then(syncDimensions).catch(() => {});
+      }
     });
-    // 兜底延迟二次测量，适配部分字体与表格回流
+    // 兜底延迟二次测量，适配内联大图解码、字体与表格回流
     window.setTimeout(syncDimensions, 120);
+    window.setTimeout(syncDimensions, 380);
   }, [syncDimensions]);
 
   useEffect(() => {

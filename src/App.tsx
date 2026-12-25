@@ -202,7 +202,7 @@ export const App: React.FC = () => {
 
   // ---------------- GitHub 自动检查更新与下载状态 ----------------
   const autoUpdateTriggeredRef = useRef(false);
-  const [appVersion, setAppVersion] = useState("0.1.6");
+  const [appVersion, setAppVersion] = useState("0.1.7");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -1438,19 +1438,31 @@ export const App: React.FC = () => {
                       activeThread.thread.some((m) => m.hasRemoteImages && !allowedRemoteIds.has(m.id)) && (
                       <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[12px]" style={{ background: "var(--warn-soft)", border: "1px solid var(--warn-border)", color: "var(--warn)" }}>
                         <span>已拦截外部远程图片，防止发件方追踪你的阅读状态与 IP。</span>
-                        <button
-                          className="btn-secondary"
-                          style={{ height: 24, fontSize: 11 }}
-                          onClick={() =>
-                            setAllowedRemoteIds((prev) => {
-                              const next = new Set(prev);
-                              activeThread.thread.forEach((m) => next.add(m.id));
-                              return next;
-                            })
-                          }
-                        >
-                          加载图片
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            className="btn-secondary"
+                            style={{ height: 24, fontSize: 11 }}
+                            onClick={() =>
+                              setAllowedRemoteIds((prev) => {
+                                const next = new Set(prev);
+                                activeThread.thread.forEach((m) => next.add(m.id));
+                                return next;
+                              })
+                            }
+                          >
+                            仅加载本次
+                          </button>
+                          <button
+                            className="btn-secondary"
+                            style={{ height: 24, fontSize: 11 }}
+                            onClick={() => {
+                              updateSettings({ ...settings, blockRemoteImages: false });
+                              showToast("已设为始终显示外部图片（可在设置中心随时恢复拦截）");
+                            }}
+                          >
+                            始终显示
+                          </button>
+                        </div>
                       </div>
                     )}
 

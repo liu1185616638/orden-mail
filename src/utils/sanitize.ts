@@ -11,16 +11,23 @@ export function buildSandboxedEmailSrcdoc(
   plainText: string,
   opts: { blockRemoteImages: boolean; dark: boolean; textColor: string; mutedColor: string; accentColor: string }
 ): string {
-  const baseBody = rawHtml
-    ? DOMPurify.sanitize(rawHtml, {
+  // 补全协议相对图片链接（src="//..." 在 about:srcdoc 中无法解析协议）
+  const normalizedHtml = rawHtml
+    ? rawHtml.replace(/(<img\b[^>]*\bsrc\s*=\s*["'])\/\//gi, "$1https://")
+    : null;
+
+  const baseBody = normalizedHtml
+    ? DOMPurify.sanitize(normalizedHtml, {
         // 运行在禁用脚本的独立 sandbox iframe 中，保留邮件自身的 <style> 以便准确还原账单/表格排版，绝不污染主界面
         ADD_TAGS: ["style"],
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "input", "button", "link", "meta"],
-        FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover", "srcset", "action"]
+        FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover", "srcset", "action"],
+        // 明确放行所有内联 data:image/* 与 http(s) 图片 URI，避免企业邮箱非标准图片 MIME 参数被误清除
+        ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|data:image\/[a-z0-9.+-]+;base64,|#)/i
       })
     : `<p style="white-space:pre-wrap;margin:0;">${escapeHtml(plainText)}</p>`;
 
-  // 隐私保护：默认拦截远程 http(s) 图片，防止追踪像素回传阅读状态与 IP
+  // 隐私保护：默认仅拦截远程 http(s) 外链图片（邮件内置 data:image/* 内联图片始终安全放行）
   const safeContent = opts.blockRemoteImages
     ? baseBody.replace(
         /<img\b[^>]*\bsrc=["']https?:\/\/[^"']*["'][^>]*>/gi,
@@ -32,7 +39,8 @@ export function buildSandboxedEmailSrcdoc(
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; img-src data: cid: ${opts.blockRemoteImages ? "" : "https: http:"}; style-src 'unsafe-inline'; font-src data:;" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; img-src data: blob: ${opts.blockRemoteImages ? "" : "https: http:"}; style-src 'unsafe-inline'; font-src data:;" />
 <style>
   html, body {
     margin: 0;

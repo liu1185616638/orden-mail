@@ -378,6 +378,12 @@ impl Database {
             .optional()?
             .ok_or_else(|| AppError::NotFound(format!("邮件 {id}")))?;
         email.attachments = load_attachments(&conn, &email.id)?;
+        // 兼容旧版已入库邮件：按需从本地附件缓存还原尚未内联的 cid: 图片
+        if let Some(ref html) = email.body_html {
+            if let Some(resolved) = crate::protocol::resolve_legacy_cid_images(html, &email.attachments) {
+                email.body_html = Some(resolved);
+            }
+        }
         Ok(email)
     }
 
@@ -498,6 +504,12 @@ impl Database {
 
         for email in &mut emails {
             email.attachments = load_attachments(&conn, &email.id)?;
+            // 兼容旧版已入库邮件：按需从本地附件缓存还原尚未内联的 cid: 图片
+            if let Some(ref html) = email.body_html {
+                if let Some(resolved) = crate::protocol::resolve_legacy_cid_images(html, &email.attachments) {
+                    email.body_html = Some(resolved);
+                }
+            }
         }
         Ok(emails)
     }
